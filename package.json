@@ -6,5 +6,8 @@
   "scripts": {
     "test": "node --test src/tests/*.test.js",
     "start": "node server/signaling/server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
   }
 }
