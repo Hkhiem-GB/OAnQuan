@@ -1,8 +1,5 @@
-import { SignalingClient } from '../multiplayer/SignalingClient.js';
-
 /**
- * Màn hình Tạo phòng & Tham gia phòng chơi trực tuyến P2P qua WebRTC.
- * Bố cục thích ứng toàn khung hình (không cần cuộn trên Mobile Landscape).
+ * Màn hình Tạo phòng & Tham gia phòng chơi trực tuyến (hỗ trợ Wi-Fi và mạng dữ liệu di động 4G/5G tự động).
  */
 export class RoomScreen {
   constructor({ storage, audio, roomManager, initialRoomCode = '', onBack, showToast }) {
@@ -22,7 +19,6 @@ export class RoomScreen {
 
   mount(container) {
     const savedName = this.storage.getPlayerName() || '';
-    const defaultSig = SignalingClient.resolveDefaultUrl();
 
     this.root = document.createElement('section');
     this.root.className = 'room-screen';
@@ -44,9 +40,6 @@ export class RoomScreen {
                 Tham gia
               </button>
             </div>
-            <button type="button" id="btn-open-net-cfg" class="btn btn-outline btn-sm" title="Cấu hình Signaling & TURN">
-              ⚙️ Mạng
-            </button>
           </div>
         </div>
 
@@ -164,60 +157,10 @@ export class RoomScreen {
 
         <p id="room-error-text" class="disconnect-banner hidden"></p>
       </div>
-
-      <!-- Modal cấu hình Signaling & TURN tách riêng để không làm tràn màn hình phòng -->
-      <div id="network-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="network-modal-title">
-        <div class="modal-card paper-card">
-          <div class="modal-header">
-            <h2 id="network-modal-title" class="display-title">Cấu hình Signaling &amp; TURN</h2>
-            <button type="button" class="icon-btn" id="close-net-modal" aria-label="Đóng">✕</button>
-          </div>
-          <div class="modal-body stack-sm">
-            <div>
-              <label for="cfg-signaling-url" class="field-label">Địa chỉ WebSocket Signaling</label>
-              <input id="cfg-signaling-url" type="text" class="text-input" value="${this._escapeAttr(defaultSig)}" />
-            </div>
-            <div>
-              <label for="cfg-turn-url" class="field-label">TURN Server URL (nếu mạng chặn P2P)</label>
-              <input id="cfg-turn-url" type="text" class="text-input" placeholder="turn:turn.example.com:3478" />
-            </div>
-            <div class="row-gap">
-              <input id="cfg-turn-user" type="text" class="text-input" placeholder="TURN Username" style="flex:1;" />
-              <input id="cfg-turn-pass" type="password" class="text-input" placeholder="TURN Credential" style="flex:1;" />
-            </div>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-primary btn-sm" id="save-net-modal">Lưu cấu hình</button>
-          </div>
-        </div>
-      </div>
     `;
 
     container.appendChild(this.root);
     this._bindEvents();
-  }
-
-  _applyNetworkConfig() {
-    const sigUrl = this.root.querySelector('#cfg-signaling-url').value.trim();
-    const turnUrl = this.root.querySelector('#cfg-turn-url').value.trim();
-    const turnUser = this.root.querySelector('#cfg-turn-user').value.trim();
-    const turnPass = this.root.querySelector('#cfg-turn-pass').value.trim();
-
-    window.OAN_QUAN_CONFIG = window.OAN_QUAN_CONFIG || {};
-    if (sigUrl) window.OAN_QUAN_CONFIG.signalingUrl = sigUrl;
-
-    const iceServers = [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ];
-    if (turnUrl) {
-      const turnEntry = { urls: turnUrl };
-      if (turnUser) turnEntry.username = turnUser;
-      if (turnPass) turnEntry.credential = turnPass;
-      iceServers.push(turnEntry);
-    }
-    window.OAN_QUAN_CONFIG.iceServers = iceServers;
-    return sigUrl || null;
   }
 
   _renderRoster(targetEl, roomInfo) {
@@ -258,7 +201,6 @@ export class RoomScreen {
     const hostRosterEl = this.root.querySelector('#host-lobby-roster');
     const joinStatusBox = this.root.querySelector('#join-status-box');
     const joinRosterEl = this.root.querySelector('#join-lobby-roster');
-    const netModal = this.root.querySelector('#network-modal');
 
     const showError = (msg) => {
       errorEl.textContent = msg;
@@ -275,11 +217,10 @@ export class RoomScreen {
 
     nameInputs.forEach((inp) => {
       inp.addEventListener('input', () => {
-        const clean = this.storage.savePlayerName(inp.value);
+        this.storage.savePlayerName(inp.value);
         nameInputs.forEach((other) => {
           if (other !== inp) other.value = inp.value;
         });
-        return clean;
       });
     });
 
@@ -290,20 +231,6 @@ export class RoomScreen {
     };
     this.root.querySelector('#room-back-btn').addEventListener('click', leaveAndBack);
     this.root.querySelector('#btn-leave-created-room').addEventListener('click', leaveAndBack);
-
-    // Modal cấu hình mạng
-    this.root.querySelector('#btn-open-net-cfg').addEventListener('click', () => {
-      this.audio.playClick();
-      netModal.classList.remove('hidden');
-    });
-    const closeNetModal = () => netModal.classList.add('hidden');
-    this.root.querySelector('#close-net-modal').addEventListener('click', closeNetModal);
-    this.root.querySelector('#save-net-modal').addEventListener('click', () => {
-      this.audio.playClick();
-      this._applyNetworkConfig();
-      closeNetModal();
-      this.showToast('Đã áp dụng cấu hình mạng.');
-    });
 
     this.root.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -361,7 +288,7 @@ export class RoomScreen {
       this._renderRoster(hostRosterEl, roomInfo);
       this._renderRoster(joinRosterEl, roomInfo);
       if (roomInfo.players.length === 2) {
-        hostWaitStatus.textContent = '🤝 Đủ 2 người chơi! Đang kết nối P2P bắt đầu ván...';
+        hostWaitStatus.textContent = '🤝 Đủ 2 người chơi! Đang kết nối bắt đầu ván...';
       }
     };
 
@@ -369,7 +296,7 @@ export class RoomScreen {
       if (peer.role === 'spectator') {
         hostWaitStatus.textContent = `👁️ ${peer.name} đã vào xem. Đang chờ đủ người chơi...`;
       } else if (roomInfo?.players?.length >= 2) {
-        hostWaitStatus.textContent = '🤝 Đủ 2 người chơi! Đang thiết lập kết nối P2P...';
+        hostWaitStatus.textContent = '🤝 Đủ 2 người chơi! Đang thiết lập kết nối...';
       } else {
         hostWaitStatus.textContent = `🎮 ${peer.name} đã vào sân! Đang chờ người chơi thứ hai...`;
       }
@@ -382,7 +309,7 @@ export class RoomScreen {
         role === 'spectator'
           ? '👁️ Đã vào phòng quan sát! Đang đồng bộ bàn chơi...'
           : roomInfo?.players?.length === 2
-            ? '🤝 Đã đủ 2 người chơi! Đang kết nối P2P...'
+            ? '🤝 Đã đủ 2 người chơi! Đang kết nối...'
             : '⏳ Đã vào phòng! Đang chờ người chơi thứ hai...';
       this._renderRoster(joinRosterEl, roomInfo);
     };
@@ -403,10 +330,9 @@ export class RoomScreen {
       const defaultName = this.selectedHostRole === 'spectator' ? 'Trọng tài' : 'Chủ phòng';
       const playerName = this.storage.savePlayerName(getSyncedName()) || defaultName;
       nameInputs.forEach((inp) => { inp.value = playerName; });
-      const sigUrl = this._applyNetworkConfig();
 
       try {
-        await this.roomManager.createRoom(playerName, sigUrl, {
+        await this.roomManager.createRoom(playerName, null, {
           maxSpectators: this.selectedMaxSpectators,
           hostRole: this.selectedHostRole
         });
@@ -468,13 +394,12 @@ export class RoomScreen {
       const fallback = this.selectedJoinRole === 'spectator' ? 'Người quan sát' : 'Bạn chơi';
       const playerName = this.storage.savePlayerName(getSyncedName()) || fallback;
       nameInputs.forEach((inp) => { inp.value = playerName; });
-      const sigUrl = this._applyNetworkConfig();
 
       joinStatusBox.classList.remove('hidden');
       joinStatusBox.textContent = '⏳ Đang tìm phòng...';
 
       try {
-        await this.roomManager.joinRoom(code, playerName, sigUrl, {
+        await this.roomManager.joinRoom(code, playerName, null, {
           role: this.selectedJoinRole
         });
       } catch (err) {

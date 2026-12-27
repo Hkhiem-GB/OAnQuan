@@ -99,11 +99,20 @@ describe('Signaling Server (WebSocket)', () => {
     assert.equal(err3.type, 'error');
     assert.equal(err3.code, 'ROOM_FULL');
 
-    // 4. Chuyển tiếp WebRTC signal từ C1 sang C2
+    // 4. Chuyển tiếp WebRTC signal và relay_data (dự phòng 4G/5G) từ C1 sang C2
     c1.send(JSON.stringify({ type: 'signal', code: created.code, data: { kind: 'sdp', description: { type: 'offer' } } }));
     const sig2 = await c2.nextOfType('signal');
     assert.equal(sig2.type, 'signal');
     assert.equal(sig2.data.kind, 'sdp');
+
+    c1.send(JSON.stringify({ type: 'relay_data', code: created.code, to: 'p2', payload: '{"type":"PING"}' }));
+    const relay2 = await c2.nextOfType('relay_data');
+    assert.equal(relay2.payload, '{"type":"PING"}');
+
+    const iceRes = await fetch(`http://localhost:${TEST_PORT}/ice-config`);
+    const iceJson = await iceRes.json();
+    assert.equal(Array.isArray(iceJson.iceServers), true);
+    assert.ok(iceJson.iceServers.length >= 1);
 
     // 5. Rời phòng -> xóa sạch phòng khỏi RAM
     c1.send(JSON.stringify({ type: 'leave_room', code: created.code }));

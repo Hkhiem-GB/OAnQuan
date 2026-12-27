@@ -54,7 +54,11 @@ export class SignalingClient {
       ws.onerror = () => {
         if (!settled) {
           settled = true;
-          reject(new Error('Không thể kết nối tới máy chủ tạo phòng (Signaling Server).'));
+          reject(
+            new Error(
+              'Không thể kết nối tới máy chủ phòng chơi. Hãy kiểm tra kết nối mạng hoặc đảm bảo máy chủ đang chạy.'
+            )
+          );
         }
         this._emit('error', { message: 'Lỗi kết nối máy chủ phòng.' });
       };
@@ -103,6 +107,23 @@ export class SignalingClient {
 
   sendSignal(code, data, to = null) {
     this.send({ type: 'signal', code, to, data });
+  }
+
+  sendRelayData(code, to, payload) {
+    this.send({ type: 'relay_data', code, to, payload });
+  }
+
+  async fetchIceServers() {
+    try {
+      const wsUrl = new URL(this.url, typeof window !== 'undefined' ? window.location.href : undefined);
+      const httpProto = wsUrl.protocol === 'wss:' ? 'https:' : 'http:';
+      const res = await fetch(`${httpProto}//${wsUrl.host}/ice-config`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return Array.isArray(data?.iceServers) ? data.iceServers : null;
+    } catch {
+      return null;
+    }
   }
 
   leaveRoom(code) {

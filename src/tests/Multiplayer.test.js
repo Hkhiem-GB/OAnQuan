@@ -244,4 +244,84 @@ describe('Multiplayer RoomManager & Đồng bộ P2P', () => {
     spec1.cleanup();
     spec2.cleanup();
   });
+
+  it('tự động chuyển sang kênh relay WebSocket khi mạng di động 4G/5G chặn WebRTC P2P', async () => {
+    const relayLog = [];
+    const hostMgr = new RoomManager({ engine: new GameEngine() });
+    hostMgr.isHost = true;
+    hostMgr.localRole = 'player';
+    hostMgr.localPlayerIndex = 0;
+    hostMgr.playerName = 'Wi-Fi';
+    hostMgr.roomCode = 'NET4G1';
+    hostMgr.signaling = {
+      connected: true,
+      sendRelayData: (code, to, payload) => {
+        relayLog.push({ code, to, payload });
+        queueMicrotask(() => guestMgr.handleDataMessage(payload, 'host'));
+      },
+      leaveRoom: () => {},
+      close: () => {}
+    };
+
+    const guestMgr = new RoomManager({ engine: new GameEngine() });
+    guestMgr.isHost = false;
+    guestMgr.localRole = 'player';
+    guestMgr.localPlayerIndex = 1;
+    guestMgr.playerName = '4G Mobile';
+    guestMgr.roomCode = 'NET4G1';
+    guestMgr.hostPeerId = 'host';
+    guestMgr.signaling = {
+      connected: true,
+      sendRelayData: (code, to, payload) => {
+        relayLog.push({ code, to, payload });
+        queueMicrotask(() => hostMgr.handleDataMessage(payload, 'guest'));
+      },
+      leaveRoom: () => {},
+      close: () => {}
+    };
+
+    const hostPeerEntry = {
+      id: 'guest',
+      name: '4G Mobile',
+      role: 'player',
+      playerIndex: 1,
+      rtc: { close: () => {} },
+      transport: 'webrtc',
+      open: false,
+      lastPongAt: Date.now()
+    };
+    const guestPeerEntry = {
+      id: 'host',
+      name: 'Wi-Fi',
+      role: 'host',
+      playerIndex: -1,
+      rtc: { close: () => {} },
+      transport: 'webrtc',
+      open: false,
+      lastPongAt: Date.now()
+    };
+    hostMgr.peers.set('guest', hostPeerEntry);
+    guestMgr.peers.set('host', guestPeerEntry);
+
+    // Giả lập WebRTC không mở được -> kích hoạt fallback sang relay
+    guestMgr._switchPeerToRelay(guestPeerEntry, true);
+    hostMgr._switchPeerToRelay(hostPeerEntry, true);
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.equal(hostPeerEntry.transport, 'relay');
+    assert.equal(guestPeerEntry.transport, 'relay');
+    assert.equal(hostMgr.engine.getState().computeHash(), guestMgr.engine.getState().computeHash());
+
+    const activeIdx = hostMgr.engine.getState().currentTurn;
+    const activeMgr = activeIdx === 0 ? hostMgr : guestMgr;
+    const moveRes = activeMgr.sendLocalMove(activeIdx === 0 ? 0 : 6, DIRECTIONS.RIGHT);
+    assert.equal(moveRes.ok, true);
+    await new Promise((r) => setTimeout(r, 30));
+
+    assert.ok(relayLog.length > 0);
+    assert.equal(hostMgr.engine.getState().computeHash(), guestMgr.engine.getState().computeHash());
+
+    hostMgr.cleanup();
+    guestMgr.cleanup();
+  });
 });

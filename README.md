@@ -31,31 +31,18 @@ Sau khi chạy `npm start`, mở trình duyệt tại:
 2. Máy thứ nhất mở `http://192.168.1.15:8080` → chọn **Chơi cùng bạn bè** → **Tạo phòng**.
 3. Máy thứ hai mở `http://192.168.1.15:8080` → nhập mã phòng 6 ký tự → **Kết nối vào phòng**.
 
-## 3. Triển khai thực tế & Cấu hình TURN Server
+## 3. Chơi qua Internet (Wi-Fi & Mạng dữ liệu di động 4G/5G)
 
-### Triển khai Signaling Server
-- Thư mục `server/signaling/` có thể triển khai trực tiếp lên Render, Fly.io, Railway hoặc VPS Node.js (hỗ trợ `wss://` qua reverse proxy Nginx/Caddy).
-- Biến môi trường hỗ trợ:
-  - `PORT`: Cổng lắng nghe (mặc định `8080`).
-- Endpoint kiểm tra sức khỏe: `GET /health`.
+- **Chơi trên Internet giữa hai mạng khác nhau (Wi-Fi ↔ 4G/5G)**: Bạn cần triển khai `server/signaling/server.js` lên một máy chủ công cộng (như Render, Railway, Fly.io hoặc VPS có HTTPS/WSS). Máy chủ này phục vụ đồng thời giao diện web (`src/`) và WebSocket (`/ws`).
+- **Tự động xuyên NAT di động**: Trò chơi ưu tiên kết nối WebRTC P2P trực tiếp; nếu nhà mạng 4G/5G chặn kết nối P2P trực tiếp, hệ thống tự động chuyển sang kênh chuyển tiếp (`relay_data`) qua WebSocket của máy chủ mà người chơi không cần cấu hình gì thêm.
+- **Tùy chọn TURN Server trên máy chủ**: Khi triển khai, có thể khai báo các biến môi trường `PORT`, `TURN_URLS`, `TURN_USERNAME`, `TURN_CREDENTIAL`; client sẽ tự động lấy danh sách qua `GET /ice-config`.
 
-### Cấu hình Signaling & TURN trên giao diện hoặc qua biến toàn cục
-Nếu triển khai giao diện tĩnh riêng (ví dụ Cloudflare Pages / Netlify) và Signaling Server riêng, bạn có thể:
-1. Mở mục **"Cấu hình máy chủ Signaling & TURN (tùy chọn)"** ngay trong màn hình **Phòng chơi trực tuyến** để nhập địa chỉ `wss://...` và thông tin TURN server (`turn:...`, username, credential).
-2. Hoặc khai báo trước khi nạp `app.js`:
+Nếu tách riêng frontend tĩnh và máy chủ Signaling, có thể khai báo trước khi nạp `app.js`:
 
 ```html
 <script>
   window.OAN_QUAN_CONFIG = {
-    signalingUrl: 'wss://signaling.tenmien.vn/ws',
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      {
-        urls: 'turn:turn.tenmien.vn:3478',
-        username: 'oanquan-user',
-        credential: 'secret-password'
-      }
-    ]
+    signalingUrl: 'wss://signaling.tenmien.vn/ws'
   };
 </script>
 ```

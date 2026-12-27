@@ -14,6 +14,23 @@ const ROOM_IDLE_TTL_MS = 20 * 60 * 1000; // 20 phút tự xóa phòng hết hạ
 const DISCONNECT_GRACE_MS = 30 * 1000;   // 30 giây chờ kết nối lại
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
+function buildIceServers() {
+  const servers = [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
+  ];
+  if (process.env.TURN_URLS) {
+    const urls = process.env.TURN_URLS.split(',').map((u) => u.trim()).filter(Boolean);
+    if (urls.length > 0) {
+      const turnEntry = { urls };
+      if (process.env.TURN_USERNAME) turnEntry.username = process.env.TURN_USERNAME;
+      if (process.env.TURN_CREDENTIAL) turnEntry.credential = process.env.TURN_CREDENTIAL;
+      servers.push(turnEntry);
+    }
+  }
+  return servers;
+}
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -124,6 +141,15 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
     res.end(JSON.stringify({ ok: true, activeRooms: rooms.size }));
+    return;
+  }
+
+  if (urlPath === '/ice-config') {
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Access-Control-Allow-Origin': '*'
+    });
+    res.end(JSON.stringify({ iceServers: buildIceServers() }));
     return;
   }
 
@@ -420,6 +446,25 @@ wss.on('connection', (ws) => {
             from: ws.playerId,
             to: target.id,
             data: msg.data
+          });
+        }
+        break;
+      }
+
+      case 'relay_data': {
+        // Kênh chuyển tiếp dự phòng tức thời qua WebSocket khi mạng di động 4G/5G chặn P2P trực tiếp
+        const code = ws.roomCode || String(msg.code || '').toUpperCase();
+        const room = rooms.get(code);
+        if (!room) return;
+        room.lastActivity = Date.now();
+
+        const target = msg.to ? findMemberById(room, String(msg.to)) : null;
+        if (target?.ws && target.id !== ws.playerId) {
+          sendJson(target.ws, {
+            type: 'relay_data',
+            from: ws.playerId,
+            to: target.id,
+            payload: msg.payload
           });
         }
         break;

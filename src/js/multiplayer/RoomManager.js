@@ -26,8 +26,9 @@ export class RoomManager {
     this.maxSpectators = 0;
     this.roomInfo = null;
 
-    this.peers = new Map();        // peerId -> { id, name, role, playerIndex, rtc, open, lastPongAt }
+    this.peers = new Map();        // peerId -> { id, name, role, playerIndex, rtc, transport, open, lastPongAt, fallbackTimer }
     this.hostPeerId = null;
+    this.iceServers = null;
 
     this.processedSeqs = new Set();
     this.pendingMoveSeq = null;
@@ -138,9 +139,18 @@ export class RoomManager {
       s.on('signal', async (msg) => {
         const fromId = msg.from || this.hostPeerId || 'mock-peer';
         const peerEntry = this.peers.get(fromId);
-        if (peerEntry?.rtc) {
+        if (peerEntry?.rtc && peerEntry.transport !== 'relay') {
           await peerEntry.rtc.handleSignal(msg.data);
         }
+      }),
+      s.on('relay_data', (msg) => {
+        const fromId = msg.from || this.hostPeerId;
+        const peerEntry = this.peers.get(fromId);
+        if (!peerEntry) return;
+        if (peerEntry.transport !== 'relay') {
+          this._switchPeerToRelay(peerEntry, false);
+        }
+        this.handleDataMessage(msg.payload, fromId);
       }),
       s.on('peer_disconnected', (msg) => {
         const member = this.roomInfo?.spectators?.find((sp) => sp.id === msg.playerId);
@@ -190,6 +200,7 @@ export class RoomManager {
     this.signaling = this.signaling || new SignalingClient(signalingUrl);
     this._bindSignaling();
     await this.signaling.connect();
+    this.iceServers = (await this.signaling.fetchIceServers?.()) || null;
     this.signaling.createRoom(this.playerName, this.playerId, { maxSpectators, hostRole });
   }
 
@@ -199,6 +210,7 @@ export class RoomManager {
     this.signaling = this.signaling || new SignalingClient(signalingUrl);
     this._bindSignaling();
     await this.signaling.connect();
+    this.iceServers = (await this.signaling.fetchIceServers?.()) || null;
     this.signaling.joinRoom(code.trim().toUpperCase(), this.playerName, this.playerId, { role });
   }
 
@@ -210,24 +222,42 @@ export class RoomManager {
       role: peer.role,
       playerIndex: peer.playerIndex,
       rtc: null,
+      transport: 'webrtc',
       open: false,
-      lastPongAt: Date.now()
+      lastPongAt: Date.now(),
+      fallbackTimer: null
     };
 
+    entry.fallbackTimer = setTimeout(() => {
+      if (!entry.open && this.peers.has(peer.id)) {
+        this._switchPeerToRelay(entry, true);
+      }
+    }, 5000);
+
     entry.rtc = new WebRTCManager({
+      iceServers: this.iceServers,
       onSignal: (data) => {
         if (this.signaling && this.roomCode) {
           this.signaling.sendSignal(this.roomCode, data, peer.id);
         }
       },
       onDataMessage: (raw) => this.handleDataMessage(raw, peer.id),
-      onOpen: () => this._handleHostPeerOpen(entry),
+      onOpen: () => {
+        if (entry.fallbackTimer) {
+          clearTimeout(entry.fallbackTimer);
+          entry.fallbackTimer = null;
+        }
+        entry.transport = 'webrtc';
+        this._handleHostPeerOpen(entry);
+      },
       onDisconnect: () => {
+        if (entry.transport === 'relay') return;
         if (entry.role === 'player' && this._status === 'playing') {
           this._emit('onPeerDisconnected', { graceSeconds: 30 });
         }
       },
       onClose: () => {
+        if (entry.transport === 'relay') return;
         const wasPlayingPlayer = entry.role === 'player' && this._status === 'playing';
         this._removePeer(peer.id);
         if (wasPlayingPlayer) {
@@ -238,7 +268,11 @@ export class RoomManager {
     });
 
     this.peers.set(peer.id, entry);
-    await entry.rtc.initConnection({ isHost: true });
+    try {
+      await entry.rtc.initConnection({ isHost: true });
+    } catch {
+      this._switchPeerToRelay(entry, true);
+    }
   }
 
   async _connectToHostAsClient(hostId) {
@@ -249,11 +283,20 @@ export class RoomManager {
       role: 'host',
       playerIndex: -1,
       rtc: null,
+      transport: 'webrtc',
       open: false,
-      lastPongAt: Date.now()
+      lastPongAt: Date.now(),
+      fallbackTimer: null
     };
 
+    entry.fallbackTimer = setTimeout(() => {
+      if (!entry.open && this.peers.has(hostId)) {
+        this._switchPeerToRelay(entry, true);
+      }
+    }, 5000);
+
     entry.rtc = new WebRTCManager({
+      iceServers: this.iceServers,
       onSignal: (data) => {
         if (this.signaling && this.roomCode) {
           this.signaling.sendSignal(this.roomCode, data, hostId);
@@ -261,6 +304,11 @@ export class RoomManager {
       },
       onDataMessage: (raw) => this.handleDataMessage(raw, hostId),
       onOpen: () => {
+        if (entry.fallbackTimer) {
+          clearTimeout(entry.fallbackTimer);
+          entry.fallbackTimer = null;
+        }
+        entry.transport = 'webrtc';
         entry.open = true;
         entry.lastPongAt = Date.now();
         this._startHeartbeat();
@@ -272,12 +320,14 @@ export class RoomManager {
         });
       },
       onDisconnect: () => {
+        if (entry.transport === 'relay') return;
         if (this._status === 'playing') {
           this._status = 'disconnected';
           this._emit('onPeerDisconnected', { graceSeconds: 30 });
         }
       },
       onClose: () => {
+        if (entry.transport === 'relay') return;
         if (this._status === 'playing' || this._status === 'connecting') {
           this._emit('onPeerLeft', { message: 'Kết nối với chủ phòng đã đóng.' });
           this.cleanup();
@@ -286,12 +336,49 @@ export class RoomManager {
     });
 
     this.peers.set(hostId, entry);
-    await entry.rtc.initConnection({ isHost: false });
+    try {
+      await entry.rtc.initConnection({ isHost: false });
+    } catch {
+      this._switchPeerToRelay(entry, true);
+    }
+  }
+
+  /**
+   * Tự động chuyển sang kênh chuyển tiếp WebSocket khi mạng di động (4G/5G) chặn P2P trực tiếp.
+   */
+  _switchPeerToRelay(entry, triggerOpen = true) {
+    if (!entry || entry.transport === 'relay') return;
+    if (entry.fallbackTimer) {
+      clearTimeout(entry.fallbackTimer);
+      entry.fallbackTimer = null;
+    }
+    entry.transport = 'relay';
+    entry.rtc?.close();
+    entry.rtc = null;
+    entry.open = true;
+    entry.lastPongAt = Date.now();
+
+    if (!triggerOpen) return;
+    if (this.isHost) {
+      this._handleHostPeerOpen(entry);
+    } else {
+      this._startHeartbeat();
+      this._sendToPeer(entry, MSG_TYPES.HELLO, {
+        playerId: this.playerId,
+        playerName: this.playerName,
+        role: this.localRole,
+        roomCode: this.roomCode
+      });
+    }
   }
 
   _removePeer(peerId) {
     const existing = this.peers.get(peerId);
     if (existing) {
+      if (existing.fallbackTimer) {
+        clearTimeout(existing.fallbackTimer);
+        existing.fallbackTimer = null;
+      }
       existing.rtc?.close();
       this.peers.delete(peerId);
     }
@@ -391,13 +478,21 @@ export class RoomManager {
     this._stopHeartbeat();
     this._pingTimer = setInterval(() => {
       for (const peer of this.peers.values()) {
-        if (!peer.rtc?.isOpen()) continue;
+        if (!this._isPeerReady(peer)) continue;
         this._sendToPeer(peer, MSG_TYPES.PING, {});
         if (peer.role === 'player' && Date.now() - peer.lastPongAt > 12000 && this._status === 'playing') {
           this._emit('onPeerDisconnected', { graceSeconds: 20 });
         }
       }
     }, 3000);
+  }
+
+  _isPeerReady(peer) {
+    if (!peer) return false;
+    if (peer.transport === 'relay') {
+      return Boolean(peer.open && this.signaling?.connected);
+    }
+    return Boolean(peer.rtc?.isOpen());
   }
 
   _stopHeartbeat() {
@@ -407,17 +502,31 @@ export class RoomManager {
     }
   }
 
+  _sendSerializedToPeer(peer, serialized) {
+    if (!peer) return false;
+    if (peer.transport === 'relay') {
+      if (this.signaling?.connected && this.roomCode) {
+        this.signaling.sendRelayData(this.roomCode, peer.id, serialized);
+        return true;
+      }
+      return false;
+    }
+    if (peer.rtc?.isOpen()) {
+      return peer.rtc.send(serialized);
+    }
+    return false;
+  }
+
   _sendToPeer(peer, type, payload) {
-    if (!peer?.rtc) return false;
-    return peer.rtc.send(createMessage(type, payload));
+    return this._sendSerializedToPeer(peer, createMessage(type, payload));
   }
 
   _broadcastData(type, payload, excludePeerId = null) {
     const serialized = createMessage(type, payload);
     for (const peer of this.peers.values()) {
       if (peer.id === excludePeerId) continue;
-      if (peer.rtc?.isOpen()) {
-        peer.rtc.send(serialized);
+      if (this._isPeerReady(peer)) {
+        this._sendSerializedToPeer(peer, serialized);
       }
     }
   }
@@ -677,6 +786,10 @@ export class RoomManager {
     this._stopHeartbeat();
     this._clearSignalingListeners();
     for (const peer of this.peers.values()) {
+      if (peer.fallbackTimer) {
+        clearTimeout(peer.fallbackTimer);
+        peer.fallbackTimer = null;
+      }
       peer.rtc?.close();
     }
     this.peers.clear();
