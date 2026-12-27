@@ -1,0 +1,392 @@
+/* Hỗ trợ safe-area cho thiết bị tai thỏ / Dynamic Island */
+.app-shell {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Tablet & cửa sổ thu vừa (không phải Mobile Landscape nhỏ) */
+@media (max-width: 860px) and (min-height: 561px) {
+  .home-card {
+    grid-template-columns: 1fr;
+    padding: 1.5rem 1.25rem;
+    gap: 1.5rem;
+  }
+
+  .player-strip {
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+  }
+
+  .turn-banner {
+    order: -1;
+    width: 100%;
+  }
+
+  .wooden-board {
+    padding: 0.9rem;
+    border-radius: 72px;
+  }
+
+  .board-grid {
+    gap: 0.45rem;
+  }
+
+  .cell-bowl {
+    min-height: 98px;
+    padding: 0.45rem 0.35rem;
+  }
+
+  .cell-bowl--quan {
+    min-height: 205px;
+  }
+
+  .pebble {
+    width: 13px;
+    height: 11px;
+  }
+
+  .stone-variant-1 {
+    width: 15px;
+    height: 11px;
+  }
+
+  .quan-stone {
+    width: 34px;
+    height: 44px;
+  }
+}
+
+/* Tối ưu chuyên biệt cho MOBILE LANDSCAPE (chiều cao màn hình nhỏ, xoay ngang) */
+@media (orientation: landscape) and (max-height: 560px) {
+  .screen-container {
+    min-height: 100dvh;
+  }
+
+  /* Trang chủ trong Mobile Landscape: 2 cột gọn trong 1 màn hình */
+  .home-screen {
+    padding: 0.65rem 1rem;
+  }
+
+  .home-card {
+    max-width: 780px;
+    grid-template-columns: 1.05fr 0.95fr;
+    padding: 1rem 1.25rem;
+    gap: 1.15rem;
+  }
+
+  .home-brand {
+    gap: 0.45rem;
+  }
+
+  .home-logo-row {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .home-logo {
+    width: 82px;
+    height: 82px;
+    flex-shrink: 0;
+  }
+
+  .home-badge {
+    font-size: 0.74rem;
+    padding: 0.22rem 0.6rem;
+  }
+
+  .home-title {
+    font-size: 1.65rem;
+  }
+
+  .home-slogan {
+    font-size: 0.98rem;
+  }
+
+  .home-desc {
+    font-size: 0.84rem;
+    line-height: 1.38;
+  }
+
+  .home-sketch-wrap {
+    display: none;
+  }
+
+  .home-actions {
+    gap: 0.6rem;
+  }
+
+  .name-box {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .name-box .field-label {
+    margin-bottom: 0.25rem;
+    font-size: 0.82rem;
+  }
+
+  .name-box .text-input {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  .main-cta-group {
+    gap: 0.5rem;
+  }
+
+  .main-cta-group .btn {
+    padding: 0.62rem 1rem;
+    font-size: 0.92rem;
+  }
+
+  /* Bàn chơi trong Mobile Landscape: tận dụng toàn chiều ngang, không chồng chéo */
+  .game-screen {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+    padding:
+      max(0.32rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.32rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    gap: 0.35rem;
+    justify-content: space-between;
+  }
+
+  .game-topbar {
+    flex-wrap: nowrap;
+    gap: 0.45rem;
+  }
+
+  .game-topbar .btn-sm {
+    padding: 0.28rem 0.65rem;
+    font-size: 0.76rem;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--earth-brown);
+  }
+
+  .mode-chip {
+    padding: 0.24rem 0.65rem;
+    font-size: 0.76rem;
+    border-width: 1.5px;
+    white-space: nowrap;
+  }
+
+  .brand-mini-pill {
+    display: none;
+  }
+
+  .player-strip {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .player-panel {
+    padding: 0.32rem 0.6rem;
+    gap: 0.45rem;
+    border-width: 2px;
+    border-radius: 12px;
+    box-shadow: 0 3px 0 rgba(70, 55, 44, 0.2);
+  }
+
+  .player-panel.active-turn {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 3px rgba(169, 79, 60, 0.16), 0 3px 0 var(--brick-red);
+  }
+
+  .player-meta {
+    min-width: 0;
+    gap: 0.05rem;
+  }
+
+  .player-name-row {
+    font-size: 0.85rem;
+    gap: 0.35rem;
+  }
+
+  .player-name-row span:last-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .player-sub {
+    font-size: 0.7rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .player-tray {
+    padding: 0.22rem 0.5rem;
+    gap: 0.4rem;
+    flex-shrink: 0;
+    border-width: 1.5px;
+  }
+
+  .tray-score {
+    font-size: 1.18rem;
+  }
+
+  .tray-detail {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .turn-banner {
+    min-width: 0;
+    max-width: 230px;
+    padding: 0.3rem 0.7rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-width: 2px;
+    box-shadow: 0 2px 0 var(--earth-brown);
+  }
+
+  .board-stage {
+    flex: 1;
+    min-height: 0;
+    padding: 0.1rem 0;
+  }
+
+  .wooden-board {
+    width: min(100%, 780px);
+    padding: 0.5rem 0.75rem;
+    border-radius: 76px;
+    border-width: 3px;
+    box-shadow:
+      0 6px 0 var(--earth-brown),
+      0 12px 22px rgba(70, 55, 44, 0.24),
+      inset 0 2px 0 rgba(255, 245, 224, 0.35);
+  }
+
+  .board-grid {
+    grid-template-columns: 1.08fr repeat(5, 1fr) 1.08fr;
+    gap: 0.36rem;
+  }
+
+  .cell-bowl {
+    min-height: clamp(64px, 21dvh, 92px);
+    padding: 0.32rem 0.28rem;
+    border-width: 2px;
+    border-radius: 12px;
+  }
+
+  .cell-bowl--quan {
+    min-height: clamp(134px, 44dvh, 192px);
+  }
+
+  .cell-bowl--quan-left {
+    border-radius: 68px 14px 14px 68px;
+  }
+
+  .cell-bowl--quan-right {
+    border-radius: 14px 68px 68px 14px;
+  }
+
+  .cell-count-badge {
+    min-width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+    top: 3px;
+    right: 4px;
+    border-width: 1.5px;
+  }
+
+  .cell-bowl--quan .cell-count-badge,
+  .cell-bowl--quan-left .cell-count-badge,
+  .cell-bowl--quan-right .cell-count-badge {
+    top: 8px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.66rem;
+    padding: 0 5px;
+  }
+
+  .stones-cluster {
+    min-height: 36px;
+    padding: 16px 3px 2px;
+    gap: 3px;
+  }
+
+  .pebble {
+    width: 11px;
+    height: 9px;
+  }
+
+  .stone-variant-1 {
+    width: 12px;
+    height: 9px;
+  }
+
+  .quan-stone {
+    width: 28px;
+    height: 36px;
+    border-width: 2px;
+  }
+
+  .quan-stone::after {
+    font-size: 0.78rem;
+  }
+
+  .direction-picker {
+    bottom: calc(100% + 5px);
+    padding: 0.22rem 0.35rem;
+    gap: 0.35rem;
+  }
+
+  .dir-btn {
+    padding: 0.28rem 0.56rem;
+    font-size: 0.75rem;
+  }
+
+  /* Các màn hình phụ & modal trong Mobile Landscape */
+  .room-screen,
+  .tutorial-screen,
+  .result-screen {
+    align-items: flex-start;
+    padding: 0.65rem 1rem;
+    overflow-y: auto;
+    max-height: 100dvh;
+  }
+
+  .room-card,
+  .tutorial-card,
+  .result-card {
+    padding: 1.1rem 1.35rem;
+    margin: auto 0;
+  }
+
+  .modal-backdrop {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .modal-card {
+    margin: auto 0;
+    padding: 0.9rem 1.15rem;
+  }
+
+  .modal-header {
+    margin-bottom: 0.65rem;
+  }
+
+  .modal-body.stack-md {
+    gap: 0.6rem;
+  }
+
+  .modal-footer {
+    margin-top: 0.85rem;
+  }
+
+  .score-table th,
+  .score-table td {
+    padding: 0.45rem 0.45rem;
+    font-size: 0.8rem;
+  }
+}

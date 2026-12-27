@@ -1,0 +1,10 @@
+{
+  "name": "o-an-quan-online",
+  "version": "1.0.0",
+  "description": "Trò chơi dân gian Ô Ăn Quan Online (Vanilla JS, WebRTC P2P, WebSocket Signaling)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/tests/*.test.js",
+    "start": "node server/signaling/server.js"
+  }
+}

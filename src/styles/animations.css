@@ -1,0 +1,101 @@
+@keyframes leafDrift {
+  0% {
+    transform: translate3d(0, -30px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(45px, 48vh, 0) rotate(140deg);
+  }
+  88% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(-25px, 102vh, 0) rotate(290deg);
+    opacity: 0;
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, -20px, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(var(--drift, 30px), 380px, 0) rotate(320deg);
+    opacity: 0;
+  }
+}
+
+@keyframes phoneRotateToLandscape {
+  0%,
+  16% {
+    transform: rotate(0deg) scale(1);
+  }
+  48%,
+  78% {
+    transform: rotate(-90deg) scale(1.04);
+  }
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.cell--pickup {
+  border-color: var(--brick-red-light) !important;
+  background: radial-gradient(circle at 38% 32%, #C99661 0%, var(--wood-recess) 70%) !important;
+}
+
+.cell--sow-land {
+  border-color: var(--cream-paper-light) !important;
+}
+
+.cell--captured {
+  border-color: var(--leaf-green-light) !important;
+  box-shadow: inset 0 0 18px rgba(101, 123, 82, 0.55) !important;
+}
+
+.cell--empty-bridge {
+  border-color: var(--cream-paper) !important;
+}
+
+.cell--stop {
+  border-color: var(--earth-brown) !important;
+}
+
+.cell--quan-captured {
+  border-color: var(--brick-red) !important;
+}
+
+.confetti-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  width: 10px;
+  height: 14px;
+  border-radius: 3px;
+  animation: confettiFall 2.8s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-leaf,
+  .confetti-piece,
+  .phone-frame {
+    animation: none !important;
+  }
+  .btn,
+  .player-panel,
+  .cell-bowl,
+  .orientation-guard,
+  .app-shell {
+    transition: none !important;
+  }
+}

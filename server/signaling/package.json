@@ -1,0 +1,12 @@
+{
+  "name": "oanquan-signaling-server",
+  "version": "1.0.0",
+  "description": "WebSocket Signaling Server tạm thời cho Ô Ăn Quan Online",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
