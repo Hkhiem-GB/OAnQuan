@@ -6,10 +6,13 @@
 
 /* Tablet & cửa sổ thu vừa (không phải Mobile Landscape nhỏ) */
 @media (max-width: 860px) and (min-height: 561px) {
-  .home-card {
+  .home-card--wireframe {
+    padding: 1.5rem 1.35rem;
+    gap: 1.15rem;
+  }
+
+  .home-bottom-dock {
     grid-template-columns: 1fr;
-    padding: 1.5rem 1.25rem;
-    gap: 1.5rem;
   }
 
   .player-strip {
@@ -62,41 +65,56 @@
     min-height: 100dvh;
   }
 
-  /* Trang chủ trong Mobile Landscape: 2 cột gọn trong 1 màn hình */
+  /* Trang chủ trong Mobile Landscape: giữ nguyên bố cục wireframe gọn trong 100dvh */
   .home-screen {
-    padding: 0.65rem 1rem;
+    padding: 0.55rem 0.9rem;
   }
 
-  .home-card {
+  .home-card--wireframe {
     max-width: 780px;
-    grid-template-columns: 1.05fr 0.95fr;
-    padding: 1rem 1.25rem;
-    gap: 1.15rem;
+    padding: 0.85rem 1.1rem 0.85rem;
+    gap: 0.65rem;
   }
 
-  .home-brand {
-    gap: 0.45rem;
-  }
-
-  .home-logo-row {
+  .home-corner-tools {
+    top: 0.65rem;
+    right: 0.7rem;
     flex-direction: row;
-    align-items: center;
-    gap: 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .corner-tool-btn {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+  }
+
+  .home-hero-header {
+    gap: 0.8rem;
+    padding-right: 5rem;
   }
 
   .home-logo {
-    width: 82px;
-    height: 82px;
-    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
   }
 
-  .home-badge {
-    font-size: 0.74rem;
-    padding: 0.22rem 0.6rem;
+  .home-title-block {
+    gap: 0.25rem;
   }
 
   .home-title {
-    font-size: 1.65rem;
+    font-size: 1.6rem;
+  }
+
+  .home-badge {
+    font-size: 0.72rem;
+    padding: 0.18rem 0.62rem;
+  }
+
+  .home-story-band {
+    gap: 0.2rem;
+    padding: 0.1rem 0;
   }
 
   .home-slogan {
@@ -104,39 +122,41 @@
   }
 
   .home-desc {
-    font-size: 0.84rem;
-    line-height: 1.38;
-  }
-
-  .home-sketch-wrap {
-    display: none;
-  }
-
-  .home-actions {
-    gap: 0.6rem;
-  }
-
-  .name-box {
-    padding: 0.6rem 0.75rem;
-  }
-
-  .name-box .field-label {
-    margin-bottom: 0.25rem;
     font-size: 0.82rem;
+    line-height: 1.32;
   }
 
-  .name-box .text-input {
-    padding: 0.5rem 0.75rem;
-    font-size: 0.92rem;
+  .home-chalk-divider {
+    margin-top: 0.25rem;
   }
 
-  .main-cta-group {
-    gap: 0.5rem;
+  .home-bottom-dock {
+    grid-template-columns: 0.86fr 1.14fr;
+    gap: 0.65rem;
   }
 
-  .main-cta-group .btn {
-    padding: 0.62rem 1rem;
-    font-size: 0.92rem;
+  .dock-panel {
+    padding: 0.52rem 0.7rem;
+  }
+
+  .dock-panel .field-label {
+    margin-bottom: 0.22rem;
+    font-size: 0.78rem;
+  }
+
+  .dock-panel .text-input {
+    padding: 0.46rem 0.65rem;
+    font-size: 0.88rem;
+  }
+
+  .mode-split-actions {
+    gap: 0.45rem;
+  }
+
+  .mode-split-actions .btn {
+    padding: 0.52rem 0.55rem;
+    font-size: 0.84rem;
+    box-shadow: 0 3px 0 var(--earth-brown);
   }
 
   /* Bàn chơi trong Mobile Landscape: tận dụng toàn chiều ngang, không chồng chéo */

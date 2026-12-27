@@ -2,6 +2,8 @@ import { AI_DIFFICULTY } from '../ai/AIEngine.js';
 
 /**
  * Màn hình Trang chủ mang không khí sân trường tuổi thơ Việt Nam.
+ * Bố cục mở theo thiết kế: cụm Logo + Tiêu đề phía trên, góc phải là nút Hướng dẫn (?) & Âm thanh,
+ * phần giữa giới thiệu thoáng rộng và hàng dưới chia đôi Nhập tên | Chơi với máy / Bạn bè.
  */
 export class HomeScreen {
   constructor({ storage, audio, onStartSingle, onOpenMultiplayer, onOpenTutorial, onOpenSoundModal, showToast }) {
@@ -31,23 +33,63 @@ export class HomeScreen {
         <div class="floating-leaf"></div>
       </div>
 
-      <div class="paper-card home-card">
-        <div class="home-brand">
-          <div class="home-logo-row">
-            <img src="./assets/images/logo.png" alt="Logo Ô Ăn Quan" class="home-logo" />
-            <div class="home-brand-text">
-              <span class="home-badge">🌿 Trò chơi dân gian Việt Nam</span>
-              <h1 class="display-title home-title">Ô ĂN QUAN</h1>
-            </div>
+      <div class="paper-card home-card home-card--wireframe">
+        <!-- Góc trên bên phải: 2 nút biểu tượng Hướng dẫn (?) và Cài đặt âm thanh -->
+        <div class="home-corner-tools">
+          <button
+            type="button"
+            id="btn-tutorial"
+            class="corner-tool-btn"
+            title="Hướng dẫn luật chơi"
+            aria-label="Hướng dẫn luật chơi"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/>
+              <circle cx="12" cy="17.5" r="0.8" fill="currentColor"/>
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="btn-sound-settings"
+            class="corner-tool-btn"
+            title="Cài đặt âm thanh"
+            aria-label="Cài đặt âm thanh"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+              <path d="M18.5 6a9 9 0 0 1 0 12"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Phần trên bên trái: Logo tròn + Tiêu đề Ô ĂN QUAN + pill giới thiệu -->
+        <header class="home-hero-header">
+          <img src="./assets/images/logo.png" alt="Logo Ô Ăn Quan" class="home-logo" />
+          <div class="home-title-block">
+            <h1 class="display-title home-title">Ô ĂN QUAN</h1>
+            <span class="home-badge">🌿 Trò chơi dân gian Việt Nam</span>
           </div>
+        </header>
+
+        <!-- Phần giữa: Slogan, mô tả và nét trang trí sỏi nhẹ -->
+        <div class="home-story-band">
           <p class="home-slogan">“Một chút tuổi thơ, một cuộc vui bất tận.”</p>
           <p class="home-desc">
             Trò chơi dân gian quen thuộc ngày nào. Giờ đây, bạn có thể chơi lại cùng bạn bè dù ở bất cứ đâu.
           </p>
+          <div class="home-chalk-divider" aria-hidden="true">
+            <span class="chalk-line"></span>
+            <span class="mini-pebble mini-pebble--1"></span>
+            <span class="mini-pebble mini-pebble--2"></span>
+            <span class="mini-pebble mini-pebble--3"></span>
+            <span class="chalk-line"></span>
+          </div>
         </div>
 
-        <div class="home-actions">
-          <div class="name-box">
+        <!-- Hàng dưới: Trái nhập tên | Phải chọn Máy / Bạn bè -->
+        <div class="home-bottom-dock">
+          <div class="dock-panel name-box">
             <label for="home-player-name" class="field-label">Tên gọi của bạn</label>
             <input
               id="home-player-name"
@@ -59,22 +101,16 @@ export class HomeScreen {
             />
           </div>
 
-          <div class="main-cta-group">
-            <button type="button" id="btn-play-ai" class="btn btn-primary">
-              CHƠI VỚI MÁY
-            </button>
-            <button type="button" id="btn-play-friends" class="btn btn-secondary">
-              CHƠI CÙNG BẠN BÈ
-            </button>
-          </div>
-
-          <div class="home-sub-actions">
-            <button type="button" id="btn-tutorial" class="btn btn-outline btn-sm">
-              📖 Hướng dẫn luật chơi
-            </button>
-            <button type="button" id="btn-sound-settings" class="btn btn-outline btn-sm">
-              🔔 Cài đặt âm thanh
-            </button>
+          <div class="dock-panel mode-box">
+            <span class="field-label">Chọn chế độ chơi</span>
+            <div class="mode-split-actions">
+              <button type="button" id="btn-play-ai" class="btn btn-primary">
+                Chơi với máy
+              </button>
+              <button type="button" id="btn-play-friends" class="btn btn-secondary">
+                Chơi cùng bạn bè
+              </button>
+            </div>
           </div>
         </div>
       </div>
