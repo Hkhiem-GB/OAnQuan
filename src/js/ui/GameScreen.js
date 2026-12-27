@@ -71,25 +71,26 @@ export class GameScreen {
     const modeLabel = this._buildModeLabel();
 
     this.root.innerHTML = `
-      <header class="game-topbar">
-        <div class="row-gap">
-          <button type="button" id="btn-leave-game" class="btn btn-outline btn-sm">← Rời trận</button>
-          <span class="brand-mini-pill">
-            <img src="./assets/images/logo.png" alt="Ô Ăn Quan" class="brand-mini-logo" />
-            <span>Ô Ăn Quan</span>
-          </span>
-          <span class="mode-chip" id="game-mode-chip">${modeLabel}</span>
-        </div>
-        <div class="row-gap">
-          <button type="button" id="btn-game-tutorial" class="btn btn-outline btn-sm">📖 Luật chơi</button>
-          <button type="button" id="btn-game-sound" class="btn btn-outline btn-sm">🔔 Âm thanh</button>
-        </div>
-      </header>
+      <div class="game-hud">
+        <div class="hud-top-flex">
+          <div class="hud-left row-gap">
+            <button type="button" id="btn-leave-game" class="btn btn-outline btn-sm">← Rời trận</button>
+            <span class="brand-mini-pill">
+              <img src="./assets/images/logo.png" alt="Ô Ăn Quan" class="brand-mini-logo" />
+              <span>Ô Ăn Quan</span>
+            </span>
+            <span class="mode-chip" id="game-mode-chip">${modeLabel}</span>
+          </div>
 
-      <div id="mp-disconnect-banner" class="disconnect-banner hidden"></div>
+          <div id="turn-banner" class="turn-banner hud-turn">Chuẩn bị ván đấu...</div>
 
-      <div class="player-strip">
-        <div class="player-panel" data-player-panel="${topIdx}">
+          <div class="hud-right row-gap">
+            <button type="button" id="btn-game-tutorial" class="btn btn-outline btn-sm">📖 Luật chơi</button>
+            <button type="button" id="btn-game-sound" class="btn btn-outline btn-sm">🔔 Âm thanh</button>
+          </div>
+        </div>
+
+        <div class="player-panel hud-p-top" data-player-panel="${topIdx}">
           <div class="player-meta">
             <div class="player-name-row">
               <span class="turn-dot"></span>
@@ -103,9 +104,7 @@ export class GameScreen {
           </div>
         </div>
 
-        <div id="turn-banner" class="turn-banner">Chuẩn bị ván đấu...</div>
-
-        <div class="player-panel" data-player-panel="${bottomIdx}">
+        <div class="player-panel hud-p-bottom" data-player-panel="${bottomIdx}">
           <div class="player-meta">
             <div class="player-name-row">
               <span class="turn-dot"></span>
@@ -119,6 +118,8 @@ export class GameScreen {
           </div>
         </div>
       </div>
+
+      <div id="mp-disconnect-banner" class="disconnect-banner hidden"></div>
 
       <div class="board-stage">
         <div class="wooden-board" id="wooden-board">
@@ -146,15 +147,15 @@ export class GameScreen {
 
   _buildModeLabel() {
     if (this.mode === 'single') {
-      return `🤖 Đấu với máy (${this._difficultyLabel(this.difficulty)})`;
+      return `🤖 Máy (${this._difficultyLabel(this.difficulty)})`;
     }
     const maxSpec = this.roomManager?.maxSpectators ?? 0;
     const specCount = this.roomManager?.getSpectatorCount?.() ?? 0;
     const specTag = maxSpec > 0 ? ` • 👁️ ${specCount}/${maxSpec}` : '';
 
     if (this.localRole === 'spectator') {
-      const rolePrefix = this.isHostReferee ? '⚖️ Trọng tài quan sát' : '👁️ Đang quan sát';
-      return `${rolePrefix} • Phòng ${this.roomCode || ''}${specTag}`;
+      const rolePrefix = this.isHostReferee ? '⚖️ Trọng tài' : '👁️ Quan sát';
+      return `${rolePrefix} • ${this.roomCode || ''}${specTag}`;
     }
     return `🌿 Phòng ${this.roomCode || ''}${specTag}`;
   }
@@ -278,10 +279,10 @@ export class GameScreen {
       const activeName = state.players[turnIndex]?.name || 'Người chơi';
       banner.textContent = `👁️ Lượt của ${activeName}`;
     } else if (turnIndex === this.localPlayerIndex) {
-      banner.textContent = '👉 Tới lượt bạn! Chọn một ô để đi';
+      banner.textContent = '👉 Lượt bạn! Chọn ô';
     } else {
       const oppName = state.players[turnIndex]?.name || 'Đối thủ';
-      banner.textContent = this.mode === 'single' ? `🤔 ${oppName} đang suy nghĩ...` : `⏳ Chờ ${oppName} đi nước...`;
+      banner.textContent = this.mode === 'single' ? `🤔 ${oppName} đang nghĩ...` : `⏳ Chờ ${oppName}...`;
     }
 
     // Cập nhật khả năng click vào các ô (người quan sát không bao giờ được click ô)

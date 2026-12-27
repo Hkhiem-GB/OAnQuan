@@ -2,7 +2,7 @@ import { SignalingClient } from '../multiplayer/SignalingClient.js';
 
 /**
  * Màn hình Tạo phòng & Tham gia phòng chơi trực tuyến P2P qua WebRTC.
- * Hỗ trợ cấu hình số người quan sát (0..5), vai trò Trọng tài (chỉ quan sát) và vào xem trực tiếp.
+ * Bố cục thích ứng toàn khung hình (không cần cuộn trên Mobile Landscape).
  */
 export class RoomScreen {
   constructor({ storage, audio, roomManager, initialRoomCode = '', onBack, showToast }) {
@@ -28,114 +28,151 @@ export class RoomScreen {
     this.root.className = 'room-screen';
 
     this.root.innerHTML = `
-      <div class="paper-card room-card stack-md">
-        <div class="row-gap" style="justify-content: space-between;">
-          <button type="button" id="room-back-btn" class="btn btn-outline btn-sm">← Quay lại</button>
-          <span class="mode-chip">🌿 Chơi cùng bạn bè</span>
-        </div>
+      <div class="paper-card room-card">
+        <div class="room-header-bar">
+          <div class="row-gap">
+            <button type="button" id="room-back-btn" class="btn btn-outline btn-sm">← Quay lại</button>
+            <h1 class="display-title room-title">Phòng chơi trực tuyến</h1>
+          </div>
 
-        <h1 class="display-title" style="font-size: 1.85rem;">Phòng chơi trực tuyến</h1>
-
-        <div class="tab-bar">
-          <button type="button" class="tab-btn ${this.activeTab === 'create' ? 'active' : ''}" data-tab="create">
-            Tạo phòng mới
-          </button>
-          <button type="button" class="tab-btn ${this.activeTab === 'join' ? 'active' : ''}" data-tab="join">
-            Tham gia phòng
-          </button>
-        </div>
-
-        <div>
-          <label for="room-player-name" class="field-label">Tên của bạn</label>
-          <input
-            id="room-player-name"
-            type="text"
-            class="text-input"
-            maxlength="24"
-            placeholder="Nhập tên hiển thị khi chơi"
-            value="${this._escapeAttr(savedName)}"
-          />
+          <div class="room-header-right">
+            <div class="tab-bar">
+              <button type="button" class="tab-btn ${this.activeTab === 'create' ? 'active' : ''}" data-tab="create">
+                Tạo phòng
+              </button>
+              <button type="button" class="tab-btn ${this.activeTab === 'join' ? 'active' : ''}" data-tab="join">
+                Tham gia
+              </button>
+            </div>
+            <button type="button" id="btn-open-net-cfg" class="btn btn-outline btn-sm" title="Cấu hình Signaling & TURN">
+              ⚙️ Mạng
+            </button>
+          </div>
         </div>
 
         <!-- Khu vực Tạo phòng -->
-        <div id="tab-create-panel" class="stack-md ${this.activeTab === 'create' ? '' : 'hidden'}">
-          <div id="create-config-box" class="stack-md">
-            <div>
-              <span class="field-label">Vai trò của bạn khi tạo phòng</span>
-              <div class="choice-pills choice-pills--2" data-group="host-role">
-                <button type="button" class="choice-pill active" data-value="player">🎮 Chơi trực tiếp</button>
-                <button type="button" class="choice-pill" data-value="spectator">⚖️ Trọng tài (Quan sát)</button>
+        <div id="tab-create-panel" class="${this.activeTab === 'create' ? '' : 'hidden'}">
+          <div id="create-config-box" class="room-two-col">
+            <div class="room-col stack-sm">
+              <div>
+                <label for="room-player-name-create" class="field-label">Tên của bạn</label>
+                <input
+                  id="room-player-name-create"
+                  type="text"
+                  class="text-input room-name-sync"
+                  maxlength="24"
+                  placeholder="Nhập tên hiển thị"
+                  value="${this._escapeAttr(savedName)}"
+                />
+              </div>
+
+              <div>
+                <span class="field-label">Vai trò chủ phòng</span>
+                <div class="choice-pills choice-pills--2" data-group="host-role">
+                  <button type="button" class="choice-pill active" data-value="player">🎮 Chơi trực tiếp</button>
+                  <button type="button" class="choice-pill" data-value="spectator">⚖️ Trọng tài</button>
+                </div>
               </div>
             </div>
 
-            <div>
-              <span class="field-label">Số người quan sát tối đa (tùy chọn giải đấu)</span>
-              <div class="spectator-count-pills" data-group="max-spectators">
-                <button type="button" class="choice-pill active" data-value="0">Không</button>
-                <button type="button" class="choice-pill" data-value="1">1</button>
-                <button type="button" class="choice-pill" data-value="2">2</button>
-                <button type="button" class="choice-pill" data-value="3">3</button>
-                <button type="button" class="choice-pill" data-value="4">4</button>
-                <button type="button" class="choice-pill" data-value="5">5</button>
+            <div class="room-col stack-sm">
+              <div>
+                <span class="field-label">Số người quan sát tối đa</span>
+                <div class="spectator-count-pills" data-group="max-spectators">
+                  <button type="button" class="choice-pill active" data-value="0">Không</button>
+                  <button type="button" class="choice-pill" data-value="1">1</button>
+                  <button type="button" class="choice-pill" data-value="2">2</button>
+                  <button type="button" class="choice-pill" data-value="3">3</button>
+                  <button type="button" class="choice-pill" data-value="4">4</button>
+                  <button type="button" class="choice-pill" data-value="5">5</button>
+                </div>
               </div>
-            </div>
 
-            <button type="button" id="btn-create-room" class="btn btn-primary">
-              Tạo mã phòng ngay
-            </button>
+              <button type="button" id="btn-create-room" class="btn btn-primary" style="margin-top: auto;">
+                Tạo mã phòng ngay
+              </button>
+            </div>
           </div>
 
-          <div id="created-room-info" class="room-code-box stack-sm hidden">
-            <p style="font-weight: 700;">Mã phòng của bạn</p>
-            <div id="display-room-code" class="room-code-value">------</div>
-            <div class="row-gap" style="justify-content: center;">
-              <button type="button" id="btn-copy-code" class="btn btn-wood btn-sm">Sao chép mã</button>
-              <button type="button" id="btn-share-invite" class="btn btn-secondary btn-sm">Chia sẻ lời mời</button>
+          <div id="created-room-info" class="room-two-col hidden">
+            <div class="room-code-box stack-sm">
+              <p class="room-code-label">Mã phòng của bạn</p>
+              <div id="display-room-code" class="room-code-value">------</div>
+              <div class="row-gap" style="justify-content: center;">
+                <button type="button" id="btn-copy-code" class="btn btn-wood btn-sm">Sao chép mã</button>
+                <button type="button" id="btn-share-invite" class="btn btn-secondary btn-sm">Chia sẻ lời mời</button>
+              </div>
             </div>
-            <div style="margin-top: 0.35rem;">
+
+            <div class="room-col stack-sm">
               <span id="host-wait-status" class="room-status-pill">⏳ Đang chờ người chơi tham gia...</span>
+              <div id="host-lobby-roster" class="lobby-roster"></div>
+              <button type="button" id="btn-leave-created-room" class="btn btn-outline btn-sm" style="align-self: flex-start;">
+                Hủy phòng
+              </button>
             </div>
-            <div id="host-lobby-roster" class="lobby-roster"></div>
           </div>
         </div>
 
         <!-- Khu vực Tham gia phòng -->
-        <div id="tab-join-panel" class="stack-md ${this.activeTab === 'join' ? '' : 'hidden'}">
-          <div>
-            <label for="join-room-code" class="field-label">Nhập mã phòng (6 ký tự)</label>
-            <input
-              id="join-room-code"
-              type="text"
-              class="text-input"
-              maxlength="8"
-              placeholder="Ví dụ: AB3K7P"
-              style="text-transform: uppercase; letter-spacing: 0.14em; font-size: 1.15rem;"
-              value="${this._escapeAttr(this.initialRoomCode)}"
-            />
-          </div>
+        <div id="tab-join-panel" class="${this.activeTab === 'join' ? '' : 'hidden'}">
+          <div class="room-two-col">
+            <div class="room-col stack-sm">
+              <div>
+                <label for="room-player-name-join" class="field-label">Tên của bạn</label>
+                <input
+                  id="room-player-name-join"
+                  type="text"
+                  class="text-input room-name-sync"
+                  maxlength="24"
+                  placeholder="Nhập tên hiển thị"
+                  value="${this._escapeAttr(savedName)}"
+                />
+              </div>
 
-          <div>
-            <span class="field-label">Tham gia với tư cách</span>
-            <div class="choice-pills choice-pills--2" data-group="join-role">
-              <button type="button" class="choice-pill active" data-value="player">🎮 Người chơi</button>
-              <button type="button" class="choice-pill" data-value="spectator">👁️ Người quan sát</button>
+              <div>
+                <label for="join-room-code" class="field-label">Mã phòng (6 ký tự)</label>
+                <input
+                  id="join-room-code"
+                  type="text"
+                  class="text-input join-code-input"
+                  maxlength="8"
+                  placeholder="Ví dụ: AB3K7P"
+                  value="${this._escapeAttr(this.initialRoomCode)}"
+                />
+              </div>
+            </div>
+
+            <div class="room-col stack-sm">
+              <div>
+                <span class="field-label">Tham gia với tư cách</span>
+                <div class="choice-pills choice-pills--2" data-group="join-role">
+                  <button type="button" class="choice-pill active" data-value="player">🎮 Người chơi</button>
+                  <button type="button" class="choice-pill" data-value="spectator">👁️ Người quan sát</button>
+                </div>
+              </div>
+
+              <button type="button" id="btn-join-room" class="btn btn-secondary">
+                Kết nối vào phòng
+              </button>
+
+              <div id="join-status-box" class="room-status-pill hidden"></div>
+              <div id="join-lobby-roster" class="lobby-roster hidden"></div>
             </div>
           </div>
-
-          <button type="button" id="btn-join-room" class="btn btn-secondary">
-            Kết nối vào phòng
-          </button>
-
-          <div id="join-status-box" class="room-status-pill hidden" style="align-self: flex-start;"></div>
-          <div id="join-lobby-roster" class="lobby-roster hidden"></div>
         </div>
 
         <p id="room-error-text" class="disconnect-banner hidden"></p>
+      </div>
 
-        <!-- Cấu hình nâng cao cho môi trường mạng riêng / TURN -->
-        <details class="advanced-net">
-          <summary>Cấu hình máy chủ Signaling &amp; TURN (tùy chọn)</summary>
-          <div class="stack-sm" style="margin-top: 0.75rem;">
+      <!-- Modal cấu hình Signaling & TURN tách riêng để không làm tràn màn hình phòng -->
+      <div id="network-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="network-modal-title">
+        <div class="modal-card paper-card">
+          <div class="modal-header">
+            <h2 id="network-modal-title" class="display-title">Cấu hình Signaling &amp; TURN</h2>
+            <button type="button" class="icon-btn" id="close-net-modal" aria-label="Đóng">✕</button>
+          </div>
+          <div class="modal-body stack-sm">
             <div>
               <label for="cfg-signaling-url" class="field-label">Địa chỉ WebSocket Signaling</label>
               <input id="cfg-signaling-url" type="text" class="text-input" value="${this._escapeAttr(defaultSig)}" />
@@ -149,7 +186,10 @@ export class RoomScreen {
               <input id="cfg-turn-pass" type="password" class="text-input" placeholder="TURN Credential" style="flex:1;" />
             </div>
           </div>
-        </details>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-primary btn-sm" id="save-net-modal">Lưu cấu hình</button>
+          </div>
+        </div>
       </div>
     `;
 
@@ -184,18 +224,18 @@ export class RoomScreen {
     if (!targetEl || !roomInfo) return;
     const playersText = roomInfo.players.length > 0
       ? roomInfo.players.map((p) => this._escapeHtml(p.name)).join(' vs ')
-      : 'Chưa có người chơi nào';
+      : 'Chưa có người chơi';
 
     const specList = roomInfo.spectators.length > 0
       ? roomInfo.spectators.map((s) => this._escapeHtml(s.name)).join(', ')
       : 'Chưa có';
 
     const refereeLine = roomInfo.hostRole === 'spectator'
-      ? `<div><strong>⚖️ Trọng tài (Chủ phòng):</strong> ${this._escapeHtml(roomInfo.hostName)}</div>`
+      ? `<div><strong>⚖️ Trọng tài:</strong> ${this._escapeHtml(roomInfo.hostName)}</div>`
       : '';
 
     const specLine = roomInfo.maxSpectators > 0
-      ? `<div><strong>👁️ Người quan sát (${roomInfo.spectators.length}/${roomInfo.maxSpectators}):</strong> ${specList}</div>`
+      ? `<div><strong>👁️ Quan sát (${roomInfo.spectators.length}/${roomInfo.maxSpectators}):</strong> ${specList}</div>`
       : '';
 
     targetEl.innerHTML = `
@@ -207,7 +247,7 @@ export class RoomScreen {
   }
 
   _bindEvents() {
-    const nameInput = this.root.querySelector('#room-player-name');
+    const nameInputs = this.root.querySelectorAll('.room-name-sync');
     const createPanel = this.root.querySelector('#tab-create-panel');
     const createConfigBox = this.root.querySelector('#create-config-box');
     const joinPanel = this.root.querySelector('#tab-join-panel');
@@ -218,6 +258,7 @@ export class RoomScreen {
     const hostRosterEl = this.root.querySelector('#host-lobby-roster');
     const joinStatusBox = this.root.querySelector('#join-status-box');
     const joinRosterEl = this.root.querySelector('#join-lobby-roster');
+    const netModal = this.root.querySelector('#network-modal');
 
     const showError = (msg) => {
       errorEl.textContent = msg;
@@ -225,14 +266,43 @@ export class RoomScreen {
     };
     const clearError = () => errorEl.classList.add('hidden');
 
-    nameInput.addEventListener('input', () => {
-      this.storage.savePlayerName(nameInput.value);
+    const getSyncedName = () => {
+      const activeInput = this.activeTab === 'create'
+        ? this.root.querySelector('#room-player-name-create')
+        : this.root.querySelector('#room-player-name-join');
+      return activeInput?.value || '';
+    };
+
+    nameInputs.forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const clean = this.storage.savePlayerName(inp.value);
+        nameInputs.forEach((other) => {
+          if (other !== inp) other.value = inp.value;
+        });
+        return clean;
+      });
     });
 
-    this.root.querySelector('#room-back-btn').addEventListener('click', () => {
+    const leaveAndBack = () => {
       this.audio.playClick();
       this.roomManager.leaveRoom();
       this.onBack();
+    };
+    this.root.querySelector('#room-back-btn').addEventListener('click', leaveAndBack);
+    this.root.querySelector('#btn-leave-created-room').addEventListener('click', leaveAndBack);
+
+    // Modal cấu hình mạng
+    this.root.querySelector('#btn-open-net-cfg').addEventListener('click', () => {
+      this.audio.playClick();
+      netModal.classList.remove('hidden');
+    });
+    const closeNetModal = () => netModal.classList.add('hidden');
+    this.root.querySelector('#close-net-modal').addEventListener('click', closeNetModal);
+    this.root.querySelector('#save-net-modal').addEventListener('click', () => {
+      this.audio.playClick();
+      this._applyNetworkConfig();
+      closeNetModal();
+      this.showToast('Đã áp dụng cấu hình mạng.');
     });
 
     this.root.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -247,7 +317,6 @@ export class RoomScreen {
       });
     });
 
-    // Chọn vai trò chủ phòng
     this.root.querySelectorAll('[data-group="host-role"] .choice-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playClick();
@@ -256,14 +325,12 @@ export class RoomScreen {
         btn.classList.add('active');
         this.selectedHostRole = btn.dataset.value;
 
-        // Nếu chọn Trọng tài (Quan sát) mà đang để 0 người quan sát thì tự gợi ý tối thiểu 1
         if (this.selectedHostRole === 'spectator' && this.selectedMaxSpectators === 0) {
           this._setMaxSpectatorsPill(1);
         }
       });
     });
 
-    // Chọn số người quan sát tối đa (0..5)
     this.root.querySelectorAll('[data-group="max-spectators"] .choice-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playClick();
@@ -271,7 +338,6 @@ export class RoomScreen {
       });
     });
 
-    // Chọn vai trò khi tham gia phòng
     this.root.querySelectorAll('[data-group="join-role"] .choice-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.audio.playClick();
@@ -279,7 +345,6 @@ export class RoomScreen {
       });
     });
 
-    // Callbacks từ RoomManager
     this.roomManager.callbacks.onRoomCreated = ({ code, roomInfo }) => {
       createConfigBox.classList.add('hidden');
       createdInfo.classList.remove('hidden');
@@ -304,7 +369,7 @@ export class RoomScreen {
       if (peer.role === 'spectator') {
         hostWaitStatus.textContent = `👁️ ${peer.name} đã vào xem. Đang chờ đủ người chơi...`;
       } else if (roomInfo?.players?.length >= 2) {
-        hostWaitStatus.textContent = `🤝 Đủ 2 người chơi! Đang thiết lập kết nối P2P...`;
+        hostWaitStatus.textContent = '🤝 Đủ 2 người chơi! Đang thiết lập kết nối P2P...';
       } else {
         hostWaitStatus.textContent = `🎮 ${peer.name} đã vào sân! Đang chờ người chơi thứ hai...`;
       }
@@ -336,8 +401,8 @@ export class RoomScreen {
       clearError();
 
       const defaultName = this.selectedHostRole === 'spectator' ? 'Trọng tài' : 'Chủ phòng';
-      const playerName = this.storage.savePlayerName(nameInput.value) || defaultName;
-      nameInput.value = playerName;
+      const playerName = this.storage.savePlayerName(getSyncedName()) || defaultName;
+      nameInputs.forEach((inp) => { inp.value = playerName; });
       const sigUrl = this._applyNetworkConfig();
 
       try {
@@ -401,8 +466,8 @@ export class RoomScreen {
       }
 
       const fallback = this.selectedJoinRole === 'spectator' ? 'Người quan sát' : 'Bạn chơi';
-      const playerName = this.storage.savePlayerName(nameInput.value) || fallback;
-      nameInput.value = playerName;
+      const playerName = this.storage.savePlayerName(getSyncedName()) || fallback;
+      nameInputs.forEach((inp) => { inp.value = playerName; });
       const sigUrl = this._applyNetworkConfig();
 
       joinStatusBox.classList.remove('hidden');

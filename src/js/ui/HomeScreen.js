@@ -122,27 +122,31 @@ export class HomeScreen {
             <h2 id="ai-setup-title" class="display-title">Chơi với máy</h2>
             <button type="button" class="icon-btn" id="close-ai-modal" aria-label="Đóng">✕</button>
           </div>
-          <div class="modal-body stack-md">
-            <div>
-              <label for="ai-player-name" class="field-label">Tên người chơi</label>
-              <input id="ai-player-name" type="text" class="text-input" maxlength="24" placeholder="Nhập tên của bạn" />
-            </div>
+          <div class="modal-body ai-modal-grid">
+            <div class="stack-sm">
+              <div>
+                <label for="ai-player-name" class="field-label">Tên người chơi</label>
+                <input id="ai-player-name" type="text" class="text-input" maxlength="24" placeholder="Nhập tên của bạn" />
+              </div>
 
-            <div>
-              <span class="field-label">Độ khó của máy</span>
-              <div class="choice-pills" data-group="difficulty">
-                <button type="button" class="choice-pill" data-value="easy">Dễ</button>
-                <button type="button" class="choice-pill active" data-value="normal">Bình thường</button>
-                <button type="button" class="choice-pill" data-value="hard">Khó</button>
+              <div>
+                <span class="field-label">Độ khó của máy</span>
+                <div class="choice-pills" data-group="difficulty">
+                  <button type="button" class="choice-pill" data-value="easy">Dễ</button>
+                  <button type="button" class="choice-pill active" data-value="normal">Bình thường</button>
+                  <button type="button" class="choice-pill" data-value="hard">Khó</button>
+                </div>
               </div>
             </div>
 
-            <div>
-              <span class="field-label">Người đi trước</span>
-              <div class="choice-pills" data-group="starter">
-                <button type="button" class="choice-pill active" data-value="player">Tôi đi trước</button>
-                <button type="button" class="choice-pill" data-value="ai">Máy đi trước</button>
-                <button type="button" class="choice-pill" data-value="random">Ngẫu nhiên</button>
+            <div class="stack-sm">
+              <div>
+                <span class="field-label">Người đi trước</span>
+                <div class="choice-pills" data-group="starter">
+                  <button type="button" class="choice-pill active" data-value="player">Tôi đi trước</button>
+                  <button type="button" class="choice-pill" data-value="ai">Máy đi trước</button>
+                  <button type="button" class="choice-pill" data-value="random">Ngẫu nhiên</button>
+                </div>
               </div>
             </div>
           </div>

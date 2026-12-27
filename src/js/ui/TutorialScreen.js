@@ -62,32 +62,35 @@ export class TutorialScreen {
     ).join('');
 
     this.root.innerHTML = `
-      <div class="paper-card tutorial-card stack-md">
-        <div class="row-gap" style="justify-content: space-between;">
+      <div class="paper-card tutorial-card">
+        <div class="tutorial-top-bar">
           <button type="button" id="tut-back" class="btn btn-outline btn-sm">← Quay lại</button>
+          <div class="tutorial-dots">${dots}</div>
           <span class="mode-chip">📖 Bước ${this.stepIndex + 1} / ${TUTORIAL_STEPS.length}</span>
         </div>
 
-        <div class="tutorial-dots">${dots}</div>
+        <div class="tutorial-body-grid">
+          <div class="tutorial-text-col stack-sm">
+            <h1 class="display-title tutorial-step-title">${step.title}</h1>
+            <p class="tutorial-step-body">${step.body}</p>
+          </div>
 
-        <h1 class="display-title" style="font-size: 1.7rem;">${step.title}</h1>
-        <p style="font-size: 1rem; color: var(--earth-brown);">${step.body}</p>
-
-        <div class="tutorial-demo-board stack-sm">
-          ${this._renderIllustration(step.highlight)}
-          <div class="row-gap" style="justify-content: space-between;">
-            <small style="font-weight: 700; color: var(--leaf-green-dark);">💡 ${step.demoHint}</small>
-            ${step.highlight === 'capture' || step.highlight === 'sow'
-              ? '<button type="button" id="tut-play-demo" class="btn btn-wood btn-sm">▶ Xem minh họa</button>'
-              : ''}
+          <div class="tutorial-demo-board stack-sm">
+            ${this._renderIllustration(step.highlight)}
+            <div class="row-gap" style="justify-content: space-between;">
+              <small class="tutorial-hint">💡 ${step.demoHint}</small>
+              ${step.highlight === 'capture' || step.highlight === 'sow'
+                ? '<button type="button" id="tut-play-demo" class="btn btn-wood btn-sm">▶ Xem minh họa</button>'
+                : ''}
+            </div>
           </div>
         </div>
 
-        <div class="row-gap" style="justify-content: space-between; margin-top: 0.5rem;">
-          <button type="button" id="tut-prev" class="btn btn-outline" ${this.stepIndex === 0 ? 'disabled' : ''}>
+        <div class="tutorial-nav-bar">
+          <button type="button" id="tut-prev" class="btn btn-outline btn-sm" ${this.stepIndex === 0 ? 'disabled' : ''}>
             ← Bước trước
           </button>
-          <button type="button" id="tut-next" class="btn btn-primary">
+          <button type="button" id="tut-next" class="btn btn-primary btn-sm">
             ${this.stepIndex === TUTORIAL_STEPS.length - 1 ? 'Đã hiểu, quay lại!' : 'Bước tiếp theo →'}
           </button>
         </div>

@@ -4,25 +4,31 @@
   padding-right: env(safe-area-inset-right);
 }
 
-/* Tablet & cửa sổ thu vừa (không phải Mobile Landscape nhỏ) */
+/* Tablet & cửa sổ thu vừa (chiều cao > 560px) */
 @media (max-width: 860px) and (min-height: 561px) {
   .home-card--wireframe {
     padding: 1.5rem 1.35rem;
     gap: 1.15rem;
   }
 
-  .home-bottom-dock {
+  .home-bottom-dock,
+  .room-two-col {
     grid-template-columns: 1fr;
   }
 
-  .player-strip {
+  .game-hud {
     grid-template-columns: 1fr;
-    gap: 0.65rem;
+    grid-template-areas:
+      'left'
+      'right'
+      'turn'
+      'ptop'
+      'pbot';
+    gap: 0.55rem;
   }
 
-  .turn-banner {
-    order: -1;
-    width: 100%;
+  .hud-right {
+    justify-self: start;
   }
 
   .wooden-board {
@@ -59,94 +65,109 @@
   }
 }
 
-/* Tối ưu chuyên biệt cho MOBILE LANDSCAPE (chiều cao màn hình nhỏ, xoay ngang) */
+/* ============================================================================
+   MOBILE LANDSCAPE FULL VIEWPORT (NO SCROLL – ADAPTIVE LAYOUT – CONTENT VISIBLE)
+   Áp dụng cho điện thoại xoay ngang có chiều cao <= 560px (360px..430px phổ biến)
+   ============================================================================ */
 @media (orientation: landscape) and (max-height: 560px) {
+  .app-shell,
   .screen-container {
+    height: 100dvh;
     min-height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
   }
 
-  /* Trang chủ trong Mobile Landscape: giữ nguyên bố cục wireframe gọn trong 100dvh */
+  /* ---- 1. TRANG CHỦ: vừa khít 100dvh, typography clamp(), không cuộn ---- */
   .home-screen {
-    padding: 0.55rem 0.9rem;
+    height: 100dvh;
+    padding:
+      max(0.45rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.45rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
   }
 
   .home-card--wireframe {
-    max-width: 780px;
-    padding: 0.85rem 1.1rem 0.85rem;
-    gap: 0.65rem;
+    max-width: min(96vw, 820px);
+    max-height: calc(100dvh - 1rem);
+    padding: clamp(0.6rem, 2.2dvh, 0.95rem) clamp(0.85rem, 2.2vw, 1.25rem);
+    gap: clamp(0.38rem, 1.5dvh, 0.7rem);
+    border-radius: 18px;
   }
 
   .home-corner-tools {
-    top: 0.65rem;
-    right: 0.7rem;
+    top: 0.55rem;
+    right: 0.6rem;
     flex-direction: row;
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
   .corner-tool-btn {
-    width: 34px;
-    height: 34px;
+    width: clamp(30px, 8dvh, 36px);
+    height: clamp(30px, 8dvh, 36px);
     border-radius: 9px;
   }
 
   .home-hero-header {
-    gap: 0.8rem;
-    padding-right: 5rem;
+    gap: 0.7rem;
+    padding-right: 4.8rem;
   }
 
   .home-logo {
-    width: 64px;
-    height: 64px;
+    width: clamp(48px, 14.5dvh, 68px);
+    height: clamp(48px, 14.5dvh, 68px);
   }
 
   .home-title-block {
-    gap: 0.25rem;
+    gap: 0.2rem;
   }
 
   .home-title {
-    font-size: 1.6rem;
+    font-size: clamp(1.25rem, 4.6dvh, 1.65rem);
   }
 
   .home-badge {
-    font-size: 0.72rem;
-    padding: 0.18rem 0.62rem;
+    font-size: clamp(0.66rem, 2.1dvh, 0.76rem);
+    padding: 0.14rem 0.55rem;
   }
 
   .home-story-band {
-    gap: 0.2rem;
-    padding: 0.1rem 0;
+    gap: 0.16rem;
+    padding: 0;
   }
 
   .home-slogan {
-    font-size: 0.98rem;
+    font-size: clamp(0.84rem, 2.8dvh, 1rem);
   }
 
   .home-desc {
-    font-size: 0.82rem;
-    line-height: 1.32;
+    font-size: clamp(0.72rem, 2.3dvh, 0.84rem);
+    line-height: 1.28;
   }
 
   .home-chalk-divider {
-    margin-top: 0.25rem;
+    margin-top: 0.15rem;
   }
 
   .home-bottom-dock {
-    grid-template-columns: 0.86fr 1.14fr;
-    gap: 0.65rem;
+    grid-template-columns: 0.85fr 1.15fr;
+    gap: 0.55rem;
   }
 
   .dock-panel {
-    padding: 0.52rem 0.7rem;
+    padding: clamp(0.38rem, 1.3dvh, 0.55rem) 0.68rem;
+    border-radius: 12px;
   }
 
   .dock-panel .field-label {
-    margin-bottom: 0.22rem;
-    font-size: 0.78rem;
+    margin-bottom: 0.18rem;
+    font-size: clamp(0.7rem, 2.1dvh, 0.8rem);
   }
 
   .dock-panel .text-input {
-    padding: 0.46rem 0.65rem;
-    font-size: 0.88rem;
+    padding: clamp(0.36rem, 1.2dvh, 0.48rem) 0.6rem;
+    font-size: clamp(0.8rem, 2.4dvh, 0.9rem);
   }
 
   .mode-split-actions {
@@ -154,41 +175,217 @@
   }
 
   .mode-split-actions .btn {
-    padding: 0.52rem 0.55rem;
-    font-size: 0.84rem;
-    box-shadow: 0 3px 0 var(--earth-brown);
+    padding: clamp(0.4rem, 1.4dvh, 0.55rem) 0.5rem;
+    font-size: clamp(0.76rem, 2.3dvh, 0.88rem);
+    box-shadow: 0 2.5px 0 var(--earth-brown);
+    border-radius: 12px;
   }
 
-  /* Bàn chơi trong Mobile Landscape: tận dụng toàn chiều ngang, không chồng chéo */
+  /* ---- 2. CẤU HÌNH CHƠI ĐƠN & CÁC MODAL: bố cục 2 cột, không cuộn ---- */
+  .modal-backdrop {
+    padding:
+      max(0.45rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.45rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    align-items: center;
+  }
+
+  .modal-card {
+    max-width: min(94vw, 680px);
+    max-height: calc(100dvh - 1rem);
+    padding: 0.8rem 1rem;
+    border-radius: 18px;
+  }
+
+  .modal-header {
+    margin-bottom: 0.55rem;
+  }
+
+  .modal-header .display-title {
+    font-size: clamp(1.1rem, 3.8dvh, 1.35rem);
+  }
+
+  .ai-modal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    align-items: start;
+  }
+
+  .modal-body .field-label {
+    font-size: 0.76rem;
+    margin-bottom: 0.22rem;
+  }
+
+  .modal-body .text-input {
+    padding: 0.42rem 0.65rem;
+    font-size: 0.86rem;
+  }
+
+  .choice-pill {
+    padding: 0.42rem 0.35rem;
+    font-size: 0.78rem;
+  }
+
+  .toggle-row,
+  .range-row {
+    padding: 0.42rem 0.65rem;
+    font-size: 0.82rem;
+  }
+
+  .modal-footer {
+    margin-top: 0.65rem;
+  }
+
+  .modal-footer .btn {
+    padding: 0.48rem 0.95rem;
+    font-size: 0.84rem;
+  }
+
+  /* ---- 3. MÀN HÌNH PHÒNG CHƠI (TẠO / THAM GIA / PHÒNG CHỜ): 2 cột vừa 100dvh ---- */
+  .room-screen {
+    height: 100dvh;
+    padding:
+      max(0.45rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.45rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    align-items: center;
+  }
+
+  .room-card {
+    max-width: min(96vw, 840px);
+    max-height: calc(100dvh - 0.9rem);
+    padding: clamp(0.65rem, 2dvh, 0.95rem) 1rem;
+    gap: clamp(0.45rem, 1.5dvh, 0.75rem);
+    border-radius: 18px;
+  }
+
+  .room-header-bar {
+    gap: 0.5rem;
+    flex-wrap: nowrap;
+  }
+
+  .room-title {
+    font-size: clamp(1rem, 3.4dvh, 1.25rem);
+    white-space: nowrap;
+  }
+
+  .tab-bar {
+    padding: 0.22rem;
+    gap: 0.3rem;
+    border-radius: 10px;
+  }
+
+  .tab-btn {
+    padding: 0.3rem 0.68rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
+
+  .room-two-col {
+    grid-template-columns: 1fr 1.05fr;
+    gap: 0.8rem;
+  }
+
+  .room-col.stack-sm {
+    gap: 0.45rem;
+  }
+
+  .room-card .field-label {
+    font-size: 0.74rem;
+    margin-bottom: 0.18rem;
+  }
+
+  .room-card .text-input {
+    padding: 0.4rem 0.6rem;
+    font-size: 0.84rem;
+  }
+
+  .spectator-count-pills {
+    gap: 0.3rem;
+  }
+
+  .room-card .btn:not(.btn-sm) {
+    padding: 0.52rem 0.9rem;
+    font-size: 0.86rem;
+  }
+
+  .room-card .btn-sm {
+    padding: 0.3rem 0.62rem;
+    font-size: 0.76rem;
+  }
+
+  .room-code-box {
+    padding: 0.65rem 0.75rem;
+    gap: 0.35rem;
+  }
+
+  .room-code-value {
+    font-size: clamp(1.5rem, 5dvh, 1.95rem);
+    margin: 0.1rem 0;
+  }
+
+  .room-status-pill {
+    font-size: 0.76rem;
+    padding: 0.28rem 0.65rem;
+  }
+
+  .lobby-roster {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.76rem;
+    gap: 0.2rem;
+  }
+
+  /* ---- 4. MÀN HÌNH CHƠI GAME (ƯU TIÊN CAO NHẤT): 100dvh, tên đầy đủ không bị cắt ---- */
   .game-screen {
     height: 100dvh;
     max-height: 100dvh;
-    overflow: hidden;
+    max-width: 100vw;
     padding:
       max(0.32rem, env(safe-area-inset-top))
       max(0.75rem, env(safe-area-inset-right))
       max(0.32rem, env(safe-area-inset-bottom))
       max(0.75rem, env(safe-area-inset-left));
-    gap: 0.35rem;
+    gap: clamp(0.24rem, 0.9dvh, 0.45rem);
     justify-content: space-between;
   }
 
-  .game-topbar {
-    flex-wrap: nowrap;
-    gap: 0.45rem;
+  .game-hud {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      'toprow toprow'
+      'ptop   pbot';
+    gap: clamp(0.22rem, 0.8dvh, 0.38rem) 0.5rem;
   }
 
-  .game-topbar .btn-sm {
-    padding: 0.28rem 0.65rem;
-    font-size: 0.76rem;
+  .hud-top-flex {
+    display: flex;
+    grid-area: toprow;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .hud-left,
+  .hud-right {
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+    flex-shrink: 0;
+  }
+
+  .hud-turn {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .game-screen .btn-sm {
+    padding: 0.26rem 0.55rem;
+    font-size: clamp(0.68rem, 1.9dvh, 0.76rem);
     border-width: 2px;
     box-shadow: 0 2px 0 var(--earth-brown);
-  }
-
-  .mode-chip {
-    padding: 0.24rem 0.65rem;
-    font-size: 0.76rem;
-    border-width: 1.5px;
     white-space: nowrap;
   }
 
@@ -196,69 +393,18 @@
     display: none;
   }
 
-  .player-strip {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 0.5rem;
-    align-items: center;
-  }
-
-  .player-panel {
-    padding: 0.32rem 0.6rem;
-    gap: 0.45rem;
-    border-width: 2px;
-    border-radius: 12px;
-    box-shadow: 0 3px 0 rgba(70, 55, 44, 0.2);
-  }
-
-  .player-panel.active-turn {
-    transform: translateY(-1px);
-    box-shadow: 0 0 0 3px rgba(169, 79, 60, 0.16), 0 3px 0 var(--brick-red);
-  }
-
-  .player-meta {
-    min-width: 0;
-    gap: 0.05rem;
-  }
-
-  .player-name-row {
-    font-size: 0.85rem;
-    gap: 0.35rem;
-  }
-
-  .player-name-row span:last-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .player-sub {
-    font-size: 0.7rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .player-tray {
-    padding: 0.22rem 0.5rem;
-    gap: 0.4rem;
-    flex-shrink: 0;
+  .mode-chip {
+    padding: 0.22rem 0.55rem;
+    font-size: clamp(0.68rem, 1.9dvh, 0.76rem);
     border-width: 1.5px;
-  }
-
-  .tray-score {
-    font-size: 1.18rem;
-  }
-
-  .tray-detail {
-    font-size: 0.68rem;
-    line-height: 1.15;
+    white-space: nowrap;
   }
 
   .turn-banner {
     min-width: 0;
-    max-width: 230px;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.76rem;
+    max-width: 100%;
+    padding: 0.24rem 0.65rem;
+    font-size: clamp(0.68rem, 2dvh, 0.78rem);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -266,51 +412,97 @@
     box-shadow: 0 2px 0 var(--earth-brown);
   }
 
+  .player-panel {
+    padding: clamp(0.24rem, 0.8dvh, 0.36rem) 0.6rem;
+    gap: 0.45rem;
+    border-width: 2px;
+    border-radius: 12px;
+    box-shadow: 0 2.5px 0 rgba(70, 55, 44, 0.2);
+  }
+
+  .player-panel.active-turn {
+    transform: translateY(-1px);
+    box-shadow: 0 0 0 2.5px rgba(169, 79, 60, 0.18), 0 2.5px 0 var(--brick-red);
+  }
+
+  .player-meta {
+    min-width: 0;
+    gap: 0.04rem;
+  }
+
+  /* Đảm bảo tên người chơi luôn đọc rõ đầy đủ, không cắt chữ */
+  .player-name-row {
+    font-size: clamp(0.76rem, 2.2dvh, 0.86rem);
+    gap: 0.35rem;
+    white-space: nowrap;
+  }
+
+  .player-sub {
+    font-size: clamp(0.64rem, 1.8dvh, 0.72rem);
+    white-space: nowrap;
+  }
+
+  .player-tray {
+    padding: 0.18rem 0.48rem;
+    gap: 0.38rem;
+    flex-shrink: 0;
+    border-width: 1.5px;
+  }
+
+  .tray-score {
+    font-size: clamp(1rem, 3.2dvh, 1.24rem);
+  }
+
+  .tray-detail {
+    font-size: clamp(0.62rem, 1.7dvh, 0.7rem);
+    line-height: 1.12;
+  }
+
   .board-stage {
     flex: 1;
     min-height: 0;
-    padding: 0.1rem 0;
+    padding: 0.05rem 0;
   }
 
   .wooden-board {
-    width: min(100%, 780px);
-    padding: 0.5rem 0.75rem;
-    border-radius: 76px;
+    width: min(100%, 840px);
+    padding: clamp(0.4rem, 1.3dvh, 0.62rem) clamp(0.6rem, 1.6vw, 0.85rem);
+    border-radius: 78px;
     border-width: 3px;
     box-shadow:
-      0 6px 0 var(--earth-brown),
-      0 12px 22px rgba(70, 55, 44, 0.24),
+      0 5px 0 var(--earth-brown),
+      0 10px 20px rgba(70, 55, 44, 0.24),
       inset 0 2px 0 rgba(255, 245, 224, 0.35);
   }
 
   .board-grid {
     grid-template-columns: 1.08fr repeat(5, 1fr) 1.08fr;
-    gap: 0.36rem;
+    gap: clamp(0.28rem, 0.8vw, 0.42rem);
   }
 
   .cell-bowl {
-    min-height: clamp(64px, 21dvh, 92px);
-    padding: 0.32rem 0.28rem;
+    min-height: clamp(66px, 22dvh, 96px);
+    padding: 0.28rem 0.25rem;
     border-width: 2px;
     border-radius: 12px;
   }
 
   .cell-bowl--quan {
-    min-height: clamp(134px, 44dvh, 192px);
+    min-height: clamp(138px, 46dvh, 198px);
   }
 
   .cell-bowl--quan-left {
-    border-radius: 68px 14px 14px 68px;
+    border-radius: 70px 14px 14px 70px;
   }
 
   .cell-bowl--quan-right {
-    border-radius: 14px 68px 68px 14px;
+    border-radius: 14px 70px 70px 14px;
   }
 
   .cell-count-badge {
-    min-width: 20px;
-    height: 20px;
-    font-size: 0.72rem;
+    min-width: 19px;
+    height: 19px;
+    font-size: 0.7rem;
     top: 3px;
     right: 4px;
     border-width: 1.5px;
@@ -330,7 +522,7 @@
 
   .stones-cluster {
     min-height: 36px;
-    padding: 16px 3px 2px;
+    padding: 15px 3px 2px;
     gap: 3px;
   }
 
@@ -355,58 +547,99 @@
   }
 
   .direction-picker {
-    bottom: calc(100% + 5px);
-    padding: 0.22rem 0.35rem;
-    gap: 0.35rem;
+    bottom: calc(100% + 4px);
+    padding: 0.2rem 0.32rem;
+    gap: 0.3rem;
   }
 
   .dir-btn {
-    padding: 0.28rem 0.56rem;
-    font-size: 0.75rem;
+    padding: 0.25rem 0.52rem;
+    font-size: 0.74rem;
   }
 
-  /* Các màn hình phụ & modal trong Mobile Landscape */
-  .room-screen,
-  .tutorial-screen,
+  /* ---- 5. MÀN HÌNH KẾT QUẢ: toàn bộ bảng điểm & nút vừa 100dvh ---- */
   .result-screen {
-    align-items: flex-start;
-    padding: 0.65rem 1rem;
-    overflow-y: auto;
-    max-height: 100dvh;
+    height: 100dvh;
+    padding:
+      max(0.45rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.45rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    align-items: center;
   }
 
-  .room-card,
-  .tutorial-card,
   .result-card {
-    padding: 1.1rem 1.35rem;
-    margin: auto 0;
+    max-width: min(95vw, 760px);
+    max-height: calc(100dvh - 0.9rem);
+    padding: clamp(0.65rem, 2dvh, 0.95rem) 1.15rem;
+    gap: clamp(0.45rem, 1.5dvh, 0.75rem);
+    border-radius: 18px;
   }
 
-  .modal-backdrop {
-    align-items: flex-start;
-    overflow-y: auto;
+  .result-card .display-title {
+    font-size: clamp(1.15rem, 3.8dvh, 1.5rem) !important;
   }
 
-  .modal-card {
-    margin: auto 0;
-    padding: 0.9rem 1.15rem;
-  }
-
-  .modal-header {
-    margin-bottom: 0.65rem;
-  }
-
-  .modal-body.stack-md {
-    gap: 0.6rem;
-  }
-
-  .modal-footer {
-    margin-top: 0.85rem;
+  .result-card p {
+    font-size: clamp(0.76rem, 2.2dvh, 0.88rem);
   }
 
   .score-table th,
   .score-table td {
-    padding: 0.45rem 0.45rem;
-    font-size: 0.8rem;
+    padding: clamp(0.28rem, 1dvh, 0.42rem) 0.5rem;
+    font-size: clamp(0.72rem, 2.1dvh, 0.84rem);
+  }
+
+  .result-card .btn {
+    padding: 0.45rem 1rem;
+    font-size: 0.84rem;
+  }
+
+  /* ---- 6. HƯỚNG DẪN LUẬT CHƠI: slide 2 cột, không cuộn ---- */
+  .tutorial-screen {
+    height: 100dvh;
+    padding:
+      max(0.45rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-right))
+      max(0.45rem, env(safe-area-inset-bottom))
+      max(0.75rem, env(safe-area-inset-left));
+    align-items: center;
+  }
+
+  .tutorial-card {
+    max-width: min(96vw, 800px);
+    max-height: calc(100dvh - 0.9rem);
+    padding: clamp(0.65rem, 2dvh, 0.95rem) 1.1rem;
+    gap: clamp(0.45rem, 1.4dvh, 0.7rem);
+    border-radius: 18px;
+  }
+
+  .tutorial-body-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85rem;
+    align-items: center;
+  }
+
+  .tutorial-step-title {
+    font-size: clamp(1.05rem, 3.4dvh, 1.3rem);
+  }
+
+  .tutorial-step-body {
+    font-size: clamp(0.76rem, 2.3dvh, 0.88rem);
+    line-height: 1.36;
+  }
+
+  .tutorial-demo-board {
+    padding: 0.55rem 0.7rem;
+    gap: 0.35rem;
+  }
+
+  .tutorial-demo-board svg {
+    height: 64px;
+  }
+
+  .tutorial-hint {
+    font-size: 0.74rem;
   }
 }
