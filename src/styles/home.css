@@ -255,6 +255,29 @@
   gap: 0.5rem;
 }
 
+.choice-pills--2 {
+  grid-template-columns: 1fr 1fr;
+}
+
+.spectator-count-pills {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.45rem;
+}
+
+.lobby-roster {
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius-sm);
+  background: var(--cream-paper-light);
+  border: 1.5px solid rgba(70, 55, 44, 0.28);
+  text-align: left;
+  font-size: 0.86rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
 .choice-pill {
   padding: 0.65rem 0.5rem;
   border-radius: var(--radius-sm);

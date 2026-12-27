@@ -21,6 +21,7 @@ const MIME_TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon'
 };
 
@@ -44,32 +45,77 @@ function sendJson(ws, payload) {
   }
 }
 
+function getAllMembers(room) {
+  const list = [room.host];
+  for (const p of room.players) {
+    if (p.id !== room.host.id) list.push(p);
+  }
+  for (const s of room.spectators) {
+    if (s.id !== room.host.id) list.push(s);
+  }
+  return list;
+}
+
+function buildRoomSummary(room) {
+  return {
+    code: room.code,
+    status: room.status,
+    hostId: room.host.id,
+    hostName: room.host.name,
+    hostRole: room.hostRole,
+    maxSpectators: room.maxSpectators,
+    players: room.players.map((p) => ({
+      id: p.id,
+      name: p.name,
+      playerIndex: p.playerIndex,
+      connected: p.connected
+    })),
+    spectators: room.spectators.map((s) => ({
+      id: s.id,
+      name: s.name,
+      connected: s.connected
+    }))
+  };
+}
+
+function broadcastRoomState(room) {
+  const roomInfo = buildRoomSummary(room);
+  for (const member of getAllMembers(room)) {
+    if (member.ws) {
+      sendJson(member.ws, { type: 'room_state', roomInfo });
+    }
+  }
+}
+
+function findMemberById(room, playerId) {
+  if (room.host?.id === playerId) return room.host;
+  return (
+    room.players.find((p) => p.id === playerId) ||
+    room.spectators.find((s) => s.id === playerId) ||
+    null
+  );
+}
+
 function deleteRoom(code, reason = 'closed') {
   const room = rooms.get(code);
   if (!room) return;
-  if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
-  if (room.host?.disconnectTimer) clearTimeout(room.host.disconnectTimer);
-  if (room.guest?.disconnectTimer) clearTimeout(room.guest.disconnectTimer);
-
-  if (room.host?.ws) {
-    sendJson(room.host.ws, { type: 'room_closed', code, reason });
-  }
-  if (room.guest?.ws) {
-    sendJson(room.guest.ws, { type: 'room_closed', code, reason });
+  for (const member of getAllMembers(room)) {
+    if (member.disconnectTimer) {
+      clearTimeout(member.disconnectTimer);
+      member.disconnectTimer = null;
+    }
+    if (member.ws) {
+      sendJson(member.ws, { type: 'room_closed', code, reason });
+    }
   }
   rooms.delete(code);
 }
 
-function findPeer(room, senderId) {
-  if (room.host?.id === senderId) return room.guest;
-  if (room.guest?.id === senderId) return room.host;
-  return null;
-}
-
-function findMember(room, playerId) {
-  if (room.host?.id === playerId) return { role: 'host', member: room.host };
-  if (room.guest?.id === playerId) return { role: 'guest', member: room.guest };
-  return null;
+function allocatePlayerIndex(room) {
+  const used = new Set(room.players.map((p) => p.playerIndex));
+  if (!used.has(0)) return 0;
+  if (!used.has(1)) return 1;
+  return -1;
 }
 
 const server = http.createServer((req, res) => {
@@ -81,7 +127,6 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // Phục vụ thư mục src/ cho trải nghiệm chạy một lệnh duy nhất
   let filePath = path.join(SRC_DIR, urlPath === '/' ? 'index.html' : urlPath);
   if (!filePath.startsWith(SRC_DIR)) {
     res.writeHead(403);
@@ -91,7 +136,6 @@ const server = http.createServer((req, res) => {
 
   fs.stat(filePath, (err, stat) => {
     if (err || !stat.isFile()) {
-      // Fallback về index.html cho các đường dẫn trang
       filePath = path.join(SRC_DIR, 'index.html');
     }
     const ext = path.extname(filePath).toLowerCase();
@@ -132,15 +176,33 @@ wss.on('connection', (ws) => {
       case 'create_room': {
         const playerName = String(msg.playerName || 'Chủ phòng').trim().slice(0, 24) || 'Chủ phòng';
         const playerId = String(msg.playerId || randomUUID());
+        const hostRole = msg.hostRole === 'spectator' ? 'spectator' : 'player';
+        const rawMaxSpec = Number(msg.maxSpectators ?? 0);
+        const maxSpectators = Number.isFinite(rawMaxSpec)
+          ? Math.max(0, Math.min(5, Math.floor(rawMaxSpec)))
+          : 0;
         const code = generateRoomCode();
+
+        const hostMember = {
+          id: playerId,
+          name: playerName,
+          role: hostRole,
+          playerIndex: hostRole === 'player' ? 0 : -1,
+          ws,
+          connected: true,
+          disconnectTimer: null
+        };
 
         const room = {
           code,
           status: 'waiting',
           createdAt: Date.now(),
           lastActivity: Date.now(),
-          host: { id: playerId, name: playerName, ws, connected: true, disconnectTimer: null },
-          guest: null
+          hostRole,
+          maxSpectators,
+          host: hostMember,
+          players: hostRole === 'player' ? [hostMember] : [],
+          spectators: []
         };
         rooms.set(code, room);
 
@@ -151,7 +213,10 @@ wss.on('connection', (ws) => {
           type: 'room_created',
           code,
           playerId,
-          playerName
+          playerName,
+          hostRole,
+          maxSpectators,
+          roomInfo: buildRoomSummary(room)
         });
         break;
       }
@@ -160,6 +225,7 @@ wss.on('connection', (ws) => {
         const code = String(msg.code || '').trim().toUpperCase();
         const playerName = String(msg.playerName || 'Khách').trim().slice(0, 24) || 'Khách';
         const playerId = String(msg.playerId || randomUUID());
+        const requestedRole = msg.role === 'spectator' ? 'spectator' : 'player';
 
         const room = rooms.get(code);
         if (!room) {
@@ -167,36 +233,136 @@ wss.on('connection', (ws) => {
           return;
         }
 
-        // Chặn tuyệt đối người thứ ba tham gia phòng đã đủ người hoặc đang chơi
-        if (room.guest !== null || room.status === 'playing') {
+        if (findMemberById(room, playerId)) {
+          sendJson(ws, { type: 'error', code: 'ALREADY_IN_ROOM', message: 'Bạn đang ở trong phòng này rồi.' });
+          return;
+        }
+
+        if (requestedRole === 'player') {
+          if (room.players.length >= 2) {
+            if (room.maxSpectators > 0 && room.spectators.length < room.maxSpectators) {
+              sendJson(ws, {
+                type: 'error',
+                code: 'PLAYER_SLOTS_FULL_CAN_SPECTATE',
+                message: 'Phòng đã đủ 2 người chơi. Bạn có thể chọn "Vào xem (Người quan sát)".'
+              });
+            } else {
+              sendJson(ws, {
+                type: 'error',
+                code: 'ROOM_FULL',
+                message: 'Phòng này đã đủ người hoặc đang trong trận đấu.'
+              });
+            }
+            return;
+          }
+
+          const assignedIdx = allocatePlayerIndex(room);
+          const playerMember = {
+            id: playerId,
+            name: playerName,
+            role: 'player',
+            playerIndex: assignedIdx,
+            ws,
+            connected: true,
+            disconnectTimer: null
+          };
+          room.players.push(playerMember);
+          if (room.players.length === 2) {
+            room.status = 'playing';
+          }
+          room.lastActivity = Date.now();
+          ws.playerId = playerId;
+          ws.roomCode = code;
+
+          const roomInfo = buildRoomSummary(room);
+
+          sendJson(ws, {
+            type: 'room_joined',
+            code,
+            playerId,
+            playerName,
+            role: 'player',
+            playerIndex: assignedIdx,
+            host: { id: room.host.id, name: room.host.name, role: room.hostRole },
+            maxSpectators: room.maxSpectators,
+            roomInfo
+          });
+
+          sendJson(room.host.ws, {
+            type: 'peer_joined',
+            code,
+            peer: { id: playerId, name: playerName, role: 'player', playerIndex: assignedIdx },
+            roomInfo
+          });
+
+          // Tương thích thông điệp guest_joined khi chủ phòng cũng là người chơi
+          if (room.hostRole === 'player') {
+            sendJson(room.host.ws, {
+              type: 'guest_joined',
+              code,
+              guest: { id: playerId, name: playerName }
+            });
+          }
+
+          broadcastRoomState(room);
+          break;
+        }
+
+        // Tham gia với tư cách Người quan sát / Trọng tài
+        if (room.maxSpectators <= 0) {
           sendJson(ws, {
             type: 'error',
-            code: 'ROOM_FULL',
-            message: 'Phòng này đã đủ 2 người hoặc đang trong trận đấu.'
+            code: 'SPECTATOR_DISABLED',
+            message: 'Phòng này không bật chế độ người quan sát.'
           });
           return;
         }
 
-        room.guest = { id: playerId, name: playerName, ws, connected: true, disconnectTimer: null };
-        room.status = 'playing';
-        room.lastActivity = Date.now();
+        if (room.spectators.length >= room.maxSpectators) {
+          sendJson(ws, {
+            type: 'error',
+            code: 'SPECTATOR_FULL',
+            message: `Phòng đã đủ ${room.maxSpectators} người quan sát tối đa.`
+          });
+          return;
+        }
 
+        const specMember = {
+          id: playerId,
+          name: playerName,
+          role: 'spectator',
+          playerIndex: -1,
+          ws,
+          connected: true,
+          disconnectTimer: null
+        };
+        room.spectators.push(specMember);
+        room.lastActivity = Date.now();
         ws.playerId = playerId;
         ws.roomCode = code;
+
+        const roomInfo = buildRoomSummary(room);
 
         sendJson(ws, {
           type: 'room_joined',
           code,
           playerId,
           playerName,
-          host: { id: room.host.id, name: room.host.name }
+          role: 'spectator',
+          playerIndex: -1,
+          host: { id: room.host.id, name: room.host.name, role: room.hostRole },
+          maxSpectators: room.maxSpectators,
+          roomInfo
         });
 
         sendJson(room.host.ws, {
-          type: 'guest_joined',
+          type: 'peer_joined',
           code,
-          guest: { id: playerId, name: playerName }
+          peer: { id: playerId, name: playerName, role: 'spectator', playerIndex: -1 },
+          roomInfo
         });
+
+        broadcastRoomState(room);
         break;
       }
 
@@ -208,26 +374,28 @@ wss.on('connection', (ws) => {
           sendJson(ws, { type: 'error', code: 'ROOM_NOT_FOUND', message: 'Phòng không còn tồn tại.' });
           return;
         }
-        const found = findMember(room, playerId);
-        if (!found) {
+        const member = findMemberById(room, playerId);
+        if (!member) {
           sendJson(ws, { type: 'error', code: 'UNAUTHORIZED', message: 'Bạn không thuộc phòng này.' });
           return;
         }
-        if (found.member.disconnectTimer) {
-          clearTimeout(found.member.disconnectTimer);
-          found.member.disconnectTimer = null;
+        if (member.disconnectTimer) {
+          clearTimeout(member.disconnectTimer);
+          member.disconnectTimer = null;
         }
-        found.member.ws = ws;
-        found.member.connected = true;
+        member.ws = ws;
+        member.connected = true;
         room.lastActivity = Date.now();
         ws.playerId = playerId;
         ws.roomCode = code;
 
-        const peer = findPeer(room, playerId);
-        sendJson(ws, { type: 'rejoined', code, role: found.role });
-        if (peer?.ws) {
-          sendJson(peer.ws, { type: 'peer_reconnected', code, playerId });
+        sendJson(ws, { type: 'rejoined', code, role: member.role, roomInfo: buildRoomSummary(room) });
+        for (const other of getAllMembers(room)) {
+          if (other.id !== playerId && other.ws) {
+            sendJson(other.ws, { type: 'peer_reconnected', code, playerId });
+          }
         }
+        broadcastRoomState(room);
         break;
       }
 
@@ -236,11 +404,21 @@ wss.on('connection', (ws) => {
         const room = rooms.get(code);
         if (!room) return;
         room.lastActivity = Date.now();
-        const peer = findPeer(room, ws.playerId);
-        if (peer?.ws) {
-          sendJson(peer.ws, {
+
+        let target = null;
+        if (msg.to) {
+          target = findMemberById(room, String(msg.to));
+        } else if (ws.playerId === room.host.id) {
+          target = room.players.find((p) => p.id !== room.host.id) || room.spectators[0] || null;
+        } else {
+          target = room.host;
+        }
+
+        if (target?.ws && target.id !== ws.playerId) {
+          sendJson(target.ws, {
             type: 'signal',
             from: ws.playerId,
+            to: target.id,
             data: msg.data
           });
         }
@@ -252,9 +430,58 @@ wss.on('connection', (ws) => {
         const room = rooms.get(code);
         if (!room) return;
 
-        const peer = findPeer(room, ws.playerId);
-        if (peer?.ws) {
-          sendJson(peer.ws, { type: 'peer_left', code, playerId: ws.playerId });
+        const member = findMemberById(room, ws.playerId);
+        if (!member) return;
+
+        // Nếu chủ phòng rời -> đóng toàn bộ phòng
+        if (ws.playerId === room.host.id) {
+          for (const other of getAllMembers(room)) {
+            if (other.id !== ws.playerId && other.ws) {
+              sendJson(other.ws, { type: 'peer_left', code, playerId: ws.playerId, role: room.hostRole });
+            }
+          }
+          deleteRoom(code, 'host_left');
+          ws.roomCode = null;
+          break;
+        }
+
+        // Nếu người quan sát rời -> chỉ xóa người quan sát đó, trận đấu vẫn tiếp tục
+        if (member.role === 'spectator') {
+          room.spectators = room.spectators.filter((s) => s.id !== ws.playerId);
+          ws.roomCode = null;
+          if (room.host.ws) {
+            sendJson(room.host.ws, {
+              type: 'peer_left',
+              code,
+              playerId: member.id,
+              role: 'spectator'
+            });
+          }
+          broadcastRoomState(room);
+          break;
+        }
+
+        // Nếu người chơi rời khi phòng còn đang chờ -> bỏ slot đó, giữ phòng
+        if (room.status === 'waiting') {
+          room.players = room.players.filter((p) => p.id !== ws.playerId);
+          ws.roomCode = null;
+          if (room.host.ws) {
+            sendJson(room.host.ws, {
+              type: 'peer_left',
+              code,
+              playerId: member.id,
+              role: 'player'
+            });
+          }
+          broadcastRoomState(room);
+          break;
+        }
+
+        // Nếu người chơi rời giữa trận đấu -> thông báo và đóng phòng
+        for (const other of getAllMembers(room)) {
+          if (other.id !== ws.playerId && other.ws) {
+            sendJson(other.ws, { type: 'peer_left', code, playerId: ws.playerId, role: 'player' });
+          }
         }
         deleteRoom(code, 'player_left');
         ws.roomCode = null;
@@ -274,35 +501,58 @@ wss.on('connection', (ws) => {
     const room = rooms.get(code);
     if (!room) return;
 
-    const found = findMember(room, playerId);
-    if (!found) return;
+    const member = findMemberById(room, playerId);
+    if (!member) return;
 
-    found.member.connected = false;
-    found.member.ws = null;
+    member.connected = false;
+    member.ws = null;
 
-    const peer = findPeer(room, playerId);
-    if (room.status === 'waiting') {
+    // Chủ phòng mất kết nối khi đang chờ -> đóng phòng
+    if (playerId === room.host.id && room.status === 'waiting') {
       deleteRoom(code, 'host_left');
       return;
     }
 
-    if (peer?.ws) {
-      sendJson(peer.ws, {
-        type: 'peer_disconnected',
-        code,
-        playerId,
-        graceSeconds: Math.round(DISCONNECT_GRACE_MS / 1000)
-      });
-    }
-
-    // Nếu đối thủ cũng đã mất kết nối hoặc quá thời gian chờ -> xóa phòng tạm thời
-    if (!peer || !peer.connected) {
-      deleteRoom(code, 'both_disconnected');
+    // Người quan sát ngắt kết nối -> dọn gọn, không ảnh hưởng trận đấu
+    if (member.role === 'spectator' && playerId !== room.host.id) {
+      room.spectators = room.spectators.filter((s) => s.id !== playerId);
+      if (room.host.ws) {
+        sendJson(room.host.ws, { type: 'peer_left', code, playerId, role: 'spectator' });
+      }
+      broadcastRoomState(room);
       return;
     }
 
-    found.member.disconnectTimer = setTimeout(() => {
-      if (!found.member.connected) {
+    // Người chơi rời khi chưa bắt đầu trận -> giải phóng slot
+    if (room.status === 'waiting') {
+      room.players = room.players.filter((p) => p.id !== playerId);
+      if (room.host.ws) {
+        sendJson(room.host.ws, { type: 'peer_left', code, playerId, role: 'player' });
+      }
+      broadcastRoomState(room);
+      return;
+    }
+
+    // Trong trận đấu: thông báo chờ kết nối lại trong DISCONNECT_GRACE_MS
+    for (const other of getAllMembers(room)) {
+      if (other.id !== playerId && other.ws) {
+        sendJson(other.ws, {
+          type: 'peer_disconnected',
+          code,
+          playerId,
+          graceSeconds: Math.round(DISCONNECT_GRACE_MS / 1000)
+        });
+      }
+    }
+
+    const anyPlayerStillConnected = room.players.some((p) => p.connected);
+    if (!anyPlayerStillConnected && !room.host.connected) {
+      deleteRoom(code, 'all_disconnected');
+      return;
+    }
+
+    member.disconnectTimer = setTimeout(() => {
+      if (!member.connected) {
         deleteRoom(code, 'disconnect_timeout');
       }
     }, DISCONNECT_GRACE_MS);

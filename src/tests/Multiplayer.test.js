@@ -117,4 +117,131 @@ describe('Multiplayer RoomManager & Đồng bộ P2P', () => {
     assert.equal(hostMgr.roomCode, null);
     assert.equal(hostMgr.engine.moveHistory.length, 0);
   });
+
+  it('hỗ trợ chế độ Trọng tài (Host quan sát) + 2 người chơi + người quan sát vào giữa trận và chặn người quan sát đi quân', async () => {
+    function linkMockChannel(hostMgr, clientMgr, peerInfo) {
+      const hostSide = {
+        open: true,
+        isOpen() { return this.open; },
+        send(msg) {
+          if (!this.open) return false;
+          queueMicrotask(() => clientMgr.handleDataMessage(msg, 'host'));
+          return true;
+        },
+        close() { this.open = false; }
+      };
+      const clientSide = {
+        open: true,
+        isOpen() { return this.open; },
+        send(msg) {
+          if (!this.open) return false;
+          queueMicrotask(() => hostMgr.handleDataMessage(msg, peerInfo.id));
+          return true;
+        },
+        close() { this.open = false; }
+      };
+
+      const entry = {
+        id: peerInfo.id,
+        name: peerInfo.name,
+        role: peerInfo.role,
+        playerIndex: peerInfo.playerIndex,
+        rtc: hostSide,
+        open: true,
+        lastPongAt: Date.now()
+      };
+      hostMgr.peers.set(peerInfo.id, entry);
+      clientMgr.peers.set('host', {
+        id: 'host',
+        name: hostMgr.playerName,
+        role: 'host',
+        playerIndex: -1,
+        rtc: clientSide,
+        open: true,
+        lastPongAt: Date.now()
+      });
+      clientMgr.hostPeerId = 'host';
+      return entry;
+    }
+
+    const referee = new RoomManager({ engine: new GameEngine() });
+    referee.isHost = true;
+    referee.hostRole = 'spectator';
+    referee.localRole = 'spectator';
+    referee.localPlayerIndex = -1;
+    referee.playerName = 'Trọng tài Khiêm';
+    referee.maxSpectators = 3;
+    referee.roomCode = 'REF999';
+
+    const p0 = new RoomManager({ engine: new GameEngine() });
+    p0.playerName = 'An';
+    const p1 = new RoomManager({ engine: new GameEngine() });
+    p1.playerName = 'Bình';
+    const spec1 = new RoomManager({ engine: new GameEngine() });
+    spec1.playerName = 'Khán giả 1';
+
+    linkMockChannel(referee, p0, { id: 'p0', name: 'An', role: 'player', playerIndex: 0 });
+    linkMockChannel(referee, p1, { id: 'p1', name: 'Bình', role: 'player', playerIndex: 1 });
+    linkMockChannel(referee, spec1, { id: 's1', name: 'Khán giả 1', role: 'spectator', playerIndex: -1 });
+
+    referee._startMatchAsHost();
+    await new Promise((r) => setTimeout(r, 30));
+
+    // Xác nhận vai trò và đồng bộ khởi tạo của cả 4 máy
+    assert.equal(p0.localPlayerIndex, 0);
+    assert.equal(p1.localPlayerIndex, 1);
+    assert.equal(spec1.localPlayerIndex, -1);
+    assert.equal(spec1.localRole, 'spectator');
+    assert.equal(referee.engine.getState().computeHash(), spec1.engine.getState().computeHash());
+
+    // Người quan sát cố đi nước -> bị từ chối cục bộ
+    const specMove = spec1.sendLocalMove(0, DIRECTIONS.RIGHT);
+    assert.equal(specMove.ok, false);
+
+    // Người quan sát giả mạo gói MOVE gửi trực tiếp lên Host -> bị bỏ qua hoàn toàn
+    spec1._broadcastData(MSG_TYPES.MOVE, {
+      seq: 1,
+      playerId: spec1.playerId,
+      playerIndex: referee.engine.getState().currentTurn,
+      cellIndex: 0,
+      direction: DIRECTIONS.RIGHT,
+      stateHash: 'fake'
+    });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(referee.engine.getState().moveCount, 0);
+
+    // Người đang giữ lượt đi nước hợp lệ -> tất cả (Trọng tài + 2 người chơi + Khán giả) đồng bộ
+    const starterIdx = referee.engine.getState().currentTurn;
+    const starterMgr = starterIdx === 0 ? p0 : p1;
+    const cellIdx = starterIdx === 0 ? 1 : 7;
+    const okMove = starterMgr.sendLocalMove(cellIdx, DIRECTIONS.RIGHT);
+    assert.equal(okMove.ok, true);
+
+    await new Promise((r) => setTimeout(r, 30));
+
+    const expectedHash = referee.engine.getState().computeHash();
+    assert.equal(referee.engine.getState().moveCount, 1);
+    assert.equal(p0.engine.getState().computeHash(), expectedHash);
+    assert.equal(p1.engine.getState().computeHash(), expectedHash);
+    assert.equal(spec1.engine.getState().computeHash(), expectedHash);
+
+    // Khán giả thứ 2 vào giữa trận -> nhận SPECTATOR_SYNC ngay lập tức
+    const spec2 = new RoomManager({ engine: new GameEngine() });
+    spec2.playerName = 'Khán giả 2';
+    const spec2Entry = linkMockChannel(referee, spec2, {
+      id: 's2',
+      name: 'Khán giả 2',
+      role: 'spectator',
+      playerIndex: -1
+    });
+    referee._handleHostPeerOpen(spec2Entry);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(spec2.engine.getState().computeHash(), expectedHash);
+
+    referee.cleanup();
+    p0.cleanup();
+    p1.cleanup();
+    spec1.cleanup();
+    spec2.cleanup();
+  });
 });

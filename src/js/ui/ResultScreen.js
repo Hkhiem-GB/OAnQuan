@@ -1,10 +1,22 @@
 /**
  * Màn hình tổng kết kết quả trận đấu: dân, quan, quy đổi, khoản vay và tổng điểm.
+ * Hỗ trợ hiển thị phù hợp cho cả Người chơi và Người quan sát / Trọng tài.
  */
 export class ResultScreen {
-  constructor({ result, localPlayerIndex = 0, mode = 'single', audio, onRematch, onHome }) {
+  constructor({
+    result,
+    localPlayerIndex = 0,
+    localRole = 'player',
+    isHostReferee = false,
+    mode = 'single',
+    audio,
+    onRematch,
+    onHome
+  }) {
     this.result = result;
     this.localPlayerIndex = localPlayerIndex;
+    this.localRole = localRole;
+    this.isHostReferee = isHostReferee;
     this.mode = mode;
     this.audio = audio;
     this.onRematch = onRematch;
@@ -14,26 +26,37 @@ export class ResultScreen {
 
   mount(container) {
     const r = this.result;
-    const isWin = r.winner === this.localPlayerIndex;
+    const isSpectator = this.localRole === 'spectator';
+    const isWin = !isSpectator && r.winner === this.localPlayerIndex;
     const isDraw = r.isDraw;
 
-    if (isWin || isDraw) {
+    if (isSpectator || isWin || isDraw) {
       this.audio.playVictory();
     } else {
       this.audio.playDefeat();
     }
 
-    const headline = isDraw
-      ? '🤝 Hòa nhau đầy kịch tính!'
-      : isWin
-        ? '🎉 Bạn đã giành chiến thắng!'
-        : '🌿 Thua keo này ta bày keo khác!';
-
-    const subtitle = isDraw
-      ? 'Hai bên ngang tài ngang sức, đúng tinh thần sân trường ngày xưa.'
-      : isWin
-        ? 'Nước đi khéo léo và tính toán chuẩn xác!'
-        : 'Ván sau thử chiến thuật rải quân khác xem sao nhé.';
+    let headline;
+    let subtitle;
+    if (isSpectator) {
+      headline = isDraw
+        ? '🤝 Hai người chơi hòa nhau!'
+        : `🏆 ${this._escape(r.players[r.winner]?.name || 'Người thắng')} giành chiến thắng!`;
+      subtitle = this.isHostReferee
+        ? 'Trận đấu đã hoàn tất. Bạn có thể mở ván mới cho hai người chơi hoặc về trang chủ.'
+        : 'Trận đấu đã khép lại. Cảm ơn bạn đã theo dõi!';
+    } else {
+      headline = isDraw
+        ? '🤝 Hòa nhau đầy kịch tính!'
+        : isWin
+          ? '🎉 Bạn đã giành chiến thắng!'
+          : '🌿 Thua keo này ta bày keo khác!';
+      subtitle = isDraw
+        ? 'Hai bên ngang tài ngang sức, đúng tinh thần sân trường ngày xưa.'
+        : isWin
+          ? 'Nước đi khéo léo và tính toán chuẩn xác!'
+          : 'Ván sau thử chiến thuật rải quân khác xem sao nhé.';
+    }
 
     this.root = document.createElement('section');
     this.root.className = 'result-screen';
@@ -41,21 +64,18 @@ export class ResultScreen {
     const rowsHtml = r.players
       .map((p) => {
         const isWinnerRow = r.winner === p.index;
-        const outcomeLabel = r.isDraw
-          ? 'Hòa'
-          : isWinnerRow
-            ? '🏆 Thắng'
-            : 'Thua';
+        const outcomeLabel = r.isDraw ? 'Hòa' : isWinnerRow ? '🏆 Thắng' : 'Thua';
         const loanNote =
           p.debtAdjustment < 0
             ? `Trả vay ${Math.abs(p.debtAdjustment)}`
             : p.debtAdjustment > 0
               ? `Nhận trả +${p.debtAdjustment}`
               : 'Không';
+        const youTag = !isSpectator && p.index === this.localPlayerIndex ? ' (Bạn)' : '';
 
         return `
           <tr class="${isWinnerRow ? 'winner-row' : ''}">
-            <td>${this._escape(p.name)}${p.index === this.localPlayerIndex ? ' (Bạn)' : ''}</td>
+            <td>${this._escape(p.name)}${youTag}</td>
             <td>${p.capturedDan}</td>
             <td>${p.capturedQuan} <small>(=${p.quanPoints})</small></td>
             <td>${loanNote}</td>
@@ -66,9 +86,12 @@ export class ResultScreen {
       })
       .join('');
 
+    const showRematchBtn = !isSpectator || this.isHostReferee;
+    const rematchLabel = this.isHostReferee ? 'Mở ván mới cho người chơi' : 'Chơi lại';
+
     this.root.innerHTML = `
       <div class="paper-card result-card stack-lg">
-        ${isWin ? '<div class="confetti-layer" id="result-confetti" aria-hidden="true"></div>' : ''}
+        ${isWin || (isSpectator && !isDraw) ? '<div class="confetti-layer" id="result-confetti" aria-hidden="true"></div>' : ''}
 
         <div class="stack-sm" style="text-align: center;">
           <h1 class="display-title" style="font-size: 2rem;">${headline}</h1>
@@ -91,14 +114,14 @@ export class ResultScreen {
           </tbody>
         </table>
 
-        <p id="rematch-wait-note" class="room-status-pill hidden" style="align-self: center;">
-          ⏳ Đã gửi lời mời chơi lại, đang chờ đối thủ đồng ý...
+        <p id="rematch-wait-note" class="room-status-pill ${isSpectator && !this.isHostReferee ? '' : 'hidden'}" style="align-self: center;">
+          ${isSpectator && !this.isHostReferee
+            ? '👁️ Nếu hai người chơi mở ván mới, bạn sẽ tự động xem tiếp!'
+            : '⏳ Đã gửi lời mời chơi lại, đang chờ đối thủ đồng ý...'}
         </p>
 
         <div class="row-gap" style="justify-content: center;">
-          <button type="button" id="btn-result-rematch" class="btn btn-primary">
-            Chơi lại
-          </button>
+          ${showRematchBtn ? `<button type="button" id="btn-result-rematch" class="btn btn-primary">${rematchLabel}</button>` : ''}
           <button type="button" id="btn-result-home" class="btn btn-outline">
             Về trang chủ
           </button>
@@ -108,21 +131,23 @@ export class ResultScreen {
 
     container.appendChild(this.root);
 
-    if (isWin) {
+    if (isWin || (isSpectator && !isDraw)) {
       this._spawnConfetti();
     }
 
     const rematchBtn = this.root.querySelector('#btn-result-rematch');
     const waitNote = this.root.querySelector('#rematch-wait-note');
 
-    rematchBtn.addEventListener('click', () => {
-      this.audio.playClick();
-      if (this.mode === 'multi') {
-        rematchBtn.disabled = true;
-        waitNote.classList.remove('hidden');
-      }
-      this.onRematch();
-    });
+    if (rematchBtn) {
+      rematchBtn.addEventListener('click', () => {
+        this.audio.playClick();
+        if (this.mode === 'multi' && !this.isHostReferee) {
+          rematchBtn.disabled = true;
+          waitNote.classList.remove('hidden');
+        }
+        this.onRematch();
+      });
+    }
 
     this.root.querySelector('#btn-result-home').addEventListener('click', () => {
       this.audio.playClick();

@@ -1,5 +1,5 @@
 /**
- * Client kết nối tới WebSocket Signaling Server để tạo phòng, vào phòng và trao đổi ICE/SDP.
+ * Client kết nối tới WebSocket Signaling Server để tạo phòng, vào phòng (người chơi / quan sát) và trao đổi ICE/SDP.
  */
 export class SignalingClient {
   constructor(url = null) {
@@ -83,20 +83,26 @@ export class SignalingClient {
     this.ws.send(JSON.stringify(payload));
   }
 
-  createRoom(playerName, playerId) {
-    this.send({ type: 'create_room', playerName, playerId });
+  createRoom(playerName, playerId, { maxSpectators = 0, hostRole = 'player' } = {}) {
+    this.send({
+      type: 'create_room',
+      playerName,
+      playerId,
+      maxSpectators,
+      hostRole
+    });
   }
 
-  joinRoom(code, playerName, playerId) {
-    this.send({ type: 'join_room', code, playerName, playerId });
+  joinRoom(code, playerName, playerId, { role = 'player' } = {}) {
+    this.send({ type: 'join_room', code, playerName, playerId, role });
   }
 
   rejoinRoom(code, playerId) {
     this.send({ type: 'rejoin_room', code, playerId });
   }
 
-  sendSignal(code, data) {
-    this.send({ type: 'signal', code, data });
+  sendSignal(code, data, to = null) {
+    this.send({ type: 'signal', code, to, data });
   }
 
   leaveRoom(code) {

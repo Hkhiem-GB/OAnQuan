@@ -33,10 +33,16 @@ class OAnQuanApp {
     this.roomManager = new RoomManager({
       engine: this.engine,
       callbacks: {
-        onMatchStart: ({ localPlayerIndex }) => this._enterMultiplayerGame(localPlayerIndex),
+        onMatchStart: ({ localPlayerIndex, localRole, isHostReferee }) =>
+          this._enterMultiplayerGame(localPlayerIndex, localRole, isHostReferee),
         onRemoteMove: ({ prevState, outcome }) => {
           if (this.currentScreen instanceof GameScreen) {
             this.currentScreen.handleRemoteMoveOutcome(prevState, outcome);
+          }
+        },
+        onRoomStateChanged: () => {
+          if (this.currentScreen instanceof GameScreen) {
+            this.currentScreen.updateRoomBadge();
           }
         },
         onStateResynced: ({ state }) => {
@@ -188,17 +194,21 @@ class OAnQuanApp {
       playerName,
       difficulty,
       startingPlayer,
-      localPlayerIndex: 0
+      localPlayerIndex: 0,
+      localRole: 'player',
+      isHostReferee: false
     };
 
     this._reopenActiveGameScreen();
   }
 
-  _enterMultiplayerGame(localPlayerIndex) {
+  _enterMultiplayerGame(localPlayerIndex, localRole = 'player', isHostReferee = false) {
     this.orientationManager.tryLockLandscape();
     this.activeSession = {
       mode: 'multi',
       localPlayerIndex,
+      localRole,
+      isHostReferee,
       roomCode: this.roomManager.roomCode
     };
     this._lastSyncedState = this.engine.getState().clone();
@@ -215,6 +225,8 @@ class OAnQuanApp {
       mode: this.activeSession.mode,
       difficulty: this.activeSession.difficulty,
       localPlayerIndex: this.activeSession.localPlayerIndex,
+      localRole: this.activeSession.localRole || 'player',
+      isHostReferee: Boolean(this.activeSession.isHostReferee),
       roomCode: this.activeSession.roomCode,
       engine: this.engine,
       aiEngine: this.aiEngine,
@@ -232,10 +244,14 @@ class OAnQuanApp {
   showResult(result) {
     const mode = this.activeSession?.mode || 'single';
     const localPlayerIndex = this.activeSession?.localPlayerIndex ?? 0;
+    const localRole = this.activeSession?.localRole || 'player';
+    const isHostReferee = Boolean(this.activeSession?.isHostReferee);
 
     const screen = new ResultScreen({
       result,
       localPlayerIndex,
+      localRole,
+      isHostReferee,
       mode,
       audio: this.audio,
       onRematch: () => {
@@ -245,6 +261,8 @@ class OAnQuanApp {
             difficulty: this.activeSession.difficulty,
             startingPlayer: this.activeSession.startingPlayer
           });
+        } else if (isHostReferee) {
+          this.roomManager._startMatchAsHost();
         } else {
           this.roomManager.requestRematch();
         }

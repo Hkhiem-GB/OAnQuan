@@ -18,6 +18,8 @@ export class GameScreen {
     mode, // 'single' | 'multi'
     difficulty = AI_DIFFICULTY.NORMAL,
     localPlayerIndex = 0,
+    localRole = 'player', // 'player' | 'spectator'
+    isHostReferee = false,
     roomCode = null,
     engine,
     aiEngine,
@@ -32,6 +34,8 @@ export class GameScreen {
     this.mode = mode;
     this.difficulty = difficulty;
     this.localPlayerIndex = localPlayerIndex;
+    this.localRole = localRole;
+    this.isHostReferee = isHostReferee;
     this.roomCode = roomCode;
     this.engine = engine;
     this.aiEngine = aiEngine;
@@ -61,10 +65,10 @@ export class GameScreen {
     this.root = document.createElement('section');
     this.root.className = 'game-screen';
 
-    const oppIndex = getOpponent(this.localPlayerIndex);
-    const modeLabel = this.mode === 'single'
-      ? `🤖 Đấu với máy (${this._difficultyLabel(this.difficulty)})`
-      : `🌿 Phòng ${this.roomCode || ''} • Trực tuyến P2P`;
+    // Nếu là người quan sát (localPlayerIndex === -1), hiển thị bàn theo góc chuẩn P0 dưới - P1 trên
+    const bottomIdx = this.localRole === 'spectator' ? 0 : this.localPlayerIndex;
+    const topIdx = getOpponent(bottomIdx);
+    const modeLabel = this._buildModeLabel();
 
     this.root.innerHTML = `
       <header class="game-topbar">
@@ -74,7 +78,7 @@ export class GameScreen {
             <img src="./assets/images/logo.png" alt="Ô Ăn Quan" class="brand-mini-logo" />
             <span>Ô Ăn Quan</span>
           </span>
-          <span class="mode-chip">${modeLabel}</span>
+          <span class="mode-chip" id="game-mode-chip">${modeLabel}</span>
         </div>
         <div class="row-gap">
           <button type="button" id="btn-game-tutorial" class="btn btn-outline btn-sm">📖 Luật chơi</button>
@@ -85,33 +89,33 @@ export class GameScreen {
       <div id="mp-disconnect-banner" class="disconnect-banner hidden"></div>
 
       <div class="player-strip">
-        <div class="player-panel" data-player-panel="${oppIndex}">
+        <div class="player-panel" data-player-panel="${topIdx}">
           <div class="player-meta">
             <div class="player-name-row">
               <span class="turn-dot"></span>
-              <span data-player-name="${oppIndex}">Đối thủ</span>
+              <span data-player-name="${topIdx}">Đối thủ</span>
             </div>
-            <span class="player-sub" data-player-sub="${oppIndex}">Đang sẵn sàng</span>
+            <span class="player-sub" data-player-sub="${topIdx}">Đang sẵn sàng</span>
           </div>
-          <div class="player-tray" data-player-tray="${oppIndex}">
-            <div class="tray-score" data-player-score="${oppIndex}">0</div>
-            <div class="tray-detail" data-player-detail="${oppIndex}">0 dân<br/>0 quan</div>
+          <div class="player-tray" data-player-tray="${topIdx}">
+            <div class="tray-score" data-player-score="${topIdx}">0</div>
+            <div class="tray-detail" data-player-detail="${topIdx}">0 dân<br/>0 quan</div>
           </div>
         </div>
 
         <div id="turn-banner" class="turn-banner">Chuẩn bị ván đấu...</div>
 
-        <div class="player-panel" data-player-panel="${this.localPlayerIndex}">
+        <div class="player-panel" data-player-panel="${bottomIdx}">
           <div class="player-meta">
             <div class="player-name-row">
               <span class="turn-dot"></span>
-              <span data-player-name="${this.localPlayerIndex}">Bạn</span>
+              <span data-player-name="${bottomIdx}">Bạn</span>
             </div>
-            <span class="player-sub" data-player-sub="${this.localPlayerIndex}">Phần sân của bạn</span>
+            <span class="player-sub" data-player-sub="${bottomIdx}">Phần sân dưới</span>
           </div>
-          <div class="player-tray" data-player-tray="${this.localPlayerIndex}">
-            <div class="tray-score" data-player-score="${this.localPlayerIndex}">0</div>
-            <div class="tray-detail" data-player-detail="${this.localPlayerIndex}">0 dân<br/>0 quan</div>
+          <div class="player-tray" data-player-tray="${bottomIdx}">
+            <div class="tray-score" data-player-score="${bottomIdx}">0</div>
+            <div class="tray-detail" data-player-detail="${bottomIdx}">0 dân<br/>0 quan</div>
           </div>
         </div>
       </div>
@@ -138,6 +142,26 @@ export class GameScreen {
     if (diff === AI_DIFFICULTY.EASY) return 'Dễ';
     if (diff === AI_DIFFICULTY.HARD) return 'Khó';
     return 'Bình thường';
+  }
+
+  _buildModeLabel() {
+    if (this.mode === 'single') {
+      return `🤖 Đấu với máy (${this._difficultyLabel(this.difficulty)})`;
+    }
+    const maxSpec = this.roomManager?.maxSpectators ?? 0;
+    const specCount = this.roomManager?.getSpectatorCount?.() ?? 0;
+    const specTag = maxSpec > 0 ? ` • 👁️ ${specCount}/${maxSpec}` : '';
+
+    if (this.localRole === 'spectator') {
+      const rolePrefix = this.isHostReferee ? '⚖️ Trọng tài quan sát' : '👁️ Đang quan sát';
+      return `${rolePrefix} • Phòng ${this.roomCode || ''}${specTag}`;
+    }
+    return `🌿 Phòng ${this.roomCode || ''}${specTag}`;
+  }
+
+  updateRoomBadge() {
+    const chip = this.root?.querySelector('#game-mode-chip');
+    if (chip) chip.textContent = this._buildModeLabel();
   }
 
   /**
@@ -227,7 +251,12 @@ export class GameScreen {
         detailEl.innerHTML = `${p.capturedDan} dân<br/>${p.capturedQuan} quan`;
       }
       if (subEl) {
-        const prefix = p.index === this.localPlayerIndex ? 'Sân của bạn' : 'Sân đối thủ';
+        let prefix;
+        if (this.localRole === 'spectator') {
+          prefix = p.index === 0 ? 'Người chơi 1 (Dưới)' : 'Người chơi 2 (Trên)';
+        } else {
+          prefix = p.index === this.localPlayerIndex ? 'Sân của bạn' : 'Sân đối thủ';
+        }
         subEl.textContent = p.debt > 0 ? `${prefix} • Đang nợ ${p.debt} dân` : prefix;
       }
     }
@@ -245,6 +274,9 @@ export class GameScreen {
     const banner = this.root.querySelector('#turn-banner');
     if (state.status === GAME_STATUS.ENDED) {
       banner.textContent = 'Ván chơi đã kết thúc!';
+    } else if (this.localRole === 'spectator') {
+      const activeName = state.players[turnIndex]?.name || 'Người chơi';
+      banner.textContent = `👁️ Lượt của ${activeName}`;
     } else if (turnIndex === this.localPlayerIndex) {
       banner.textContent = '👉 Tới lượt bạn! Chọn một ô để đi';
     } else {
@@ -252,8 +284,9 @@ export class GameScreen {
       banner.textContent = this.mode === 'single' ? `🤔 ${oppName} đang suy nghĩ...` : `⏳ Chờ ${oppName} đi nước...`;
     }
 
-    // Cập nhật khả năng click vào các ô của mình
+    // Cập nhật khả năng click vào các ô (người quan sát không bao giờ được click ô)
     const canInteract =
+      this.localRole === 'player' &&
       state.status === GAME_STATUS.PLAYING &&
       turnIndex === this.localPlayerIndex &&
       !this.animationManager.isAnimating;
@@ -299,6 +332,7 @@ export class GameScreen {
   }
 
   _handleCellClick(cellIndex) {
+    if (this.localRole !== 'player') return;
     if (this.animationManager.isAnimating || this.engine.isLocked()) return;
     const state = this.engine.getState();
     if (state.status !== GAME_STATUS.PLAYING) return;
